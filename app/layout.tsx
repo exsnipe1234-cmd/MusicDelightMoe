@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import './globals.css';
 import './fullcalendar-overrides.css';
 import AdminQuickLinks from './components/AdminQuickLinks';
-import CalendarAiAssistant from './components/CalendarAiAssistant';
 import NativeAppViewport from './components/NativeAppViewport';
 import { AppDataProvider } from './providers/AppDataProvider';
 
@@ -26,7 +25,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <NativeAppViewport />
           {children}
           <AdminQuickLinks />
-          <CalendarAiAssistant />
         </AppDataProvider>
       </body>
     </html>
