@@ -172,6 +172,121 @@ export const normalizeSchool = (value: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DEFAULT_START = '08:00';
+const DEFAULT_END = '09:00';
+
+/** True when the value is a valid 24-hour `HH:MM` time. */
+export const isTime = (value: string | null | undefined): value is string =>
+  Boolean(value && TIME_PATTERN.test(value));
+
+/** Minutes since midnight, or null when the value is not a valid time. */
+export const timeToMinutes = (value: string): number | null => {
+  if (!isTime(value)) return null;
+  const [hours, minutes] = value.split(':').map(Number);
+  return hours * 60 + minutes;
+};
+
+/** Format minutes since midnight as `HH:MM`, clamped to the same day. */
+export const minutesToTime = (total: number): string => {
+  const clamped = Math.max(0, Math.min(24 * 60 - 1, Math.round(total)));
+  return `${String(Math.floor(clamped / 60)).padStart(2, '0')}:${String(clamped % 60).padStart(2, '0')}`;
+};
+
+/** Add minutes to a time, returning null when the result falls outside the day. */
+export const addMinutesToTime = (value: string, minutes: number): string | null => {
+  const base = timeToMinutes(value);
+  if (base == null) return null;
+  const next = base + minutes;
+  if (next < 0 || next >= 24 * 60) return null;
+  return minutesToTime(next);
+};
+
+/**
+ * Suggest the next lesson slot for a day. Uses the latest end time already
+ * booked that day (optionally for one school) and falls back to 08:00–09:00.
+ * The suggested end never wraps past midnight or precedes the start.
+ */
+export const suggestLessonTimes = (
+  lessons: LessonRow[],
+  date: string,
+  school?: string,
+): { startTime: string; endTime: string } => {
+  const schoolKey = school ? normalizeSchool(school) : null;
+  let latestEnd: string | null = null;
+  for (const lesson of lessons) {
+    if (lesson.lesson_date !== date || lesson.cancelled) continue;
+    if (schoolKey && normalizeSchool(lesson.school) !== schoolKey) continue;
+    const end = lesson.end_time.slice(0, 5);
+    if (!isTime(end)) continue;
+    if (!latestEnd || end > latestEnd) latestEnd = end;
+  }
+
+  let startTime = latestEnd ?? DEFAULT_START;
+  if (latestEnd === '23:59') startTime = DEFAULT_START;
+  const endTime = addMinutesToTime(startTime, 60) ?? (startTime < '23:59' ? '23:59' : DEFAULT_END);
+
+  if (endTime <= startTime) return { startTime: DEFAULT_START, endTime: DEFAULT_END };
+  return { startTime, endTime };
+};
+
+/**
+ * Resolve a usable start/end pair for a new lesson. Missing or invalid times
+ * fall back to the suggested slot; the result is always end > start and never
+ * crosses midnight.
+ */
+export const resolveLessonTimes = (
+  lessons: LessonRow[],
+  date: string,
+  startTime?: string,
+  endTime?: string,
+): { startTime: string; endTime: string } => {
+  const suggestion = suggestLessonTimes(lessons, date);
+  let start = isTime(startTime) ? startTime : suggestion.startTime;
+  let end = isTime(endTime) && endTime > start ? endTime : null;
+
+  if (!end) end = addMinutesToTime(start, 60);
+  if (!end || end <= start) {
+    if (start < '23:59') {
+      end = '23:59';
+    } else {
+      start = suggestion.startTime;
+      end = suggestion.endTime;
+    }
+  }
+
+  return { startTime: start, endTime: end };
+};
+
+/**
+ * Parse a FullCalendar selection into a date and time range. All-day
+ * selections (month view) have date-only strings, so the times are blank and
+ * the caller should fall back to a sensible slot.
+ */
+export const parseSelectedRange = (
+  startStr: string,
+  endStr: string,
+): { date: string; startTime: string; endTime: string } => {
+  const date = startStr.slice(0, 10);
+  const startTime = startStr.slice(11, 16);
+  const endTime = endStr.slice(11, 16);
+  if (!isTime(startTime) || !isTime(endTime) || endTime <= startTime) {
+    return { date, startTime: '', endTime: '' };
+  }
+  return { date, startTime, endTime };
+};
+
+/** Toggle "select all visible": clears them when every visible row is selected. */
+export const nextSelection = (current: string[], visibleIds: string[]): string[] => {
+  if (!visibleIds.length) return current;
+  const allSelected = visibleIds.every((id) => current.includes(id));
+  if (allSelected) {
+    const visible = new Set(visibleIds);
+    return current.filter((id) => !visible.has(id));
+  }
+  return [...new Set([...current, ...visibleIds])];
+};
+
 /**
  * Generate a deterministic hex colour from a teacher name using a simple hash.
  * Falls back to #7c8cff for empty/null names.

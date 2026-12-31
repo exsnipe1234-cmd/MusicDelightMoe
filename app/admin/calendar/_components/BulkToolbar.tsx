@@ -7,6 +7,7 @@ import styles from './calendar.module.css';
 type Props = {
   selectedCount: number;
   visibleCount: number;
+  allVisibleSelected?: boolean;
   onSelectVisible: () => void;
   bulkDate: string;
   onBulkDateChange: (value: string) => void;
@@ -22,6 +23,7 @@ type Props = {
 function BulkToolbar({
   selectedCount,
   visibleCount,
+  allVisibleSelected,
   onSelectVisible,
   bulkDate,
   onBulkDateChange,
@@ -52,7 +54,7 @@ function BulkToolbar({
       <label>
         <input
           type="checkbox"
-          checked={visibleCount > 0 && selectedCount === visibleCount}
+          checked={allVisibleSelected ?? (visibleCount > 0 && selectedCount === visibleCount)}
           onChange={onSelectVisible}
         />
         Select visible lessons

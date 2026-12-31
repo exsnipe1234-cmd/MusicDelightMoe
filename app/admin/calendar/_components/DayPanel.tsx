@@ -130,7 +130,7 @@ function DayPanel({
                     <span className="teacherBadge" aria-hidden="true">
                       {initials}
                     </span>
-                    {lesson.class_name} \u00b7 {teacherName}
+                    {lesson.class_name} · {teacherName}
                   </small>
                 </button>
               );

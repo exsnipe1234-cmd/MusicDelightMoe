@@ -8,7 +8,7 @@ import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin, { DateClickArg } from '@fullcalendar/interaction';
 import { MapPin } from 'lucide-react';
 import type { LessonRow } from '../../../providers/AppDataProvider';
-import { mapsUrl } from './calendarUtils';
+import { mapsUrl, parseSelectedRange } from './calendarUtils';
 import { teacherInitials } from './teacherInitials';
 import styles from './calendar.module.css';
 
@@ -109,7 +109,7 @@ function CalendarView({
             <span className="teacherBadge" aria-hidden="true">
               {initials}
             </span>
-            {lesson.start_time.slice(0, 5)}-{lesson.end_time.slice(0, 5)} \u00b7 {teacherName}
+            {lesson.start_time.slice(0, 5)}–{lesson.end_time.slice(0, 5)} · {teacherName}
           </small>
         </div>
       );
@@ -124,19 +124,34 @@ function CalendarView({
         info.el.style.setProperty('background-color', color, 'important');
         info.el.style.setProperty('color', '#1a1a2e', 'important');
       }
-      // 7b: Right-click context menu
-      info.el.addEventListener('contextmenu', (e: Event) => {
-        const mouseEvent = e as MouseEvent;
+      // 7b: Right-click context menu. Keep a reference so it can be removed
+      // when FullCalendar reuses the element, otherwise listeners pile up.
+      const onContextMenu = (event: Event) => {
+        const mouseEvent = event as MouseEvent;
         mouseEvent.preventDefault();
         onEventContextMenu(
           info.event.extendedProps as unknown as LessonRow,
           mouseEvent.clientX,
           mouseEvent.clientY,
         );
-      });
+      };
+      const element = info.el as HTMLElement & { __moeContextMenu?: EventListener };
+      if (element.__moeContextMenu) {
+        element.removeEventListener('contextmenu', element.__moeContextMenu);
+      }
+      element.addEventListener('contextmenu', onContextMenu);
+      element.__moeContextMenu = onContextMenu;
     },
     [onEventContextMenu],
   );
+
+  const eventWillUnmount = useCallback((info: { el: HTMLElement }) => {
+    const element = info.el as HTMLElement & { __moeContextMenu?: EventListener };
+    if (element.__moeContextMenu) {
+      element.removeEventListener('contextmenu', element.__moeContextMenu);
+      delete element.__moeContextMenu;
+    }
+  }, []);
 
   const handleDateClick = useCallback(
     (arg: DateClickArg) => onDateClick(arg.dateStr.slice(0, 10)),
@@ -152,10 +167,8 @@ function CalendarView({
   // 7a: Drag-to-create — extract date and times from the selected range
   const handleSelect = useCallback(
     (arg: { startStr: string; endStr: string }) => {
-      const date = arg.startStr.slice(0, 10);
-      const startTime = arg.startStr.slice(11, 16);
-      const endTime = arg.endStr.slice(11, 16);
-      onSelectRange(date, startTime, endTime);
+      const range = parseSelectedRange(arg.startStr, arg.endStr);
+      onSelectRange(range.date, range.startTime, range.endTime);
     },
     [onSelectRange],
   );
@@ -206,7 +219,9 @@ function CalendarView({
           eventResize={onMove}
           eventContent={eventContent}
           eventDidMount={eventDidMount}
+          eventWillUnmount={eventWillUnmount}
           select={handleSelect}
+          selectMinDistance={5}
           nowIndicator
           slotMinTime="06:00:00"
           slotMaxTime="22:00:00"

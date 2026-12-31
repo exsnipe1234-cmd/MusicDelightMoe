@@ -23,6 +23,9 @@ import {
   normalizeSchool,
   defaultTeacherColours,
   colourFromName,
+  isTime,
+  nextSelection,
+  resolveLessonTimes,
 } from './calendarUtils';
 
 const MAX_UNDO = 20;
@@ -99,10 +102,18 @@ export function useCalendarState() {
     return Number.isFinite(parsed) && parsed >= 2 && parsed <= 6 ? parsed : 3;
   });
   const failedPayload = useRef<(() => Promise<void>) | null>(null);
+  // Mirror of the undo stack so sequential undos (and undo-to-index) always
+  // read the latest stack instead of a stale render closure.
+  const undoStackRef = useRef<UndoAction[]>([]);
+  const undoingRef = useRef(false);
 
   // ── Helpers ──
   const pushUndo = useCallback((action: UndoAction) => {
-    setUndoStack((prev) => [action, ...prev].slice(0, MAX_UNDO));
+    setUndoStack((prev) => {
+      const next = [action, ...prev].slice(0, MAX_UNDO);
+      undoStackRef.current = next;
+      return next;
+    });
   }, []);
 
   const showError = useCallback((msg: string, retry?: () => Promise<void>) => {
@@ -143,14 +154,20 @@ export function useCalendarState() {
   }, [ensureReferences, router, supabase, showError]);
 
   const loadRange = useCallback(
-    async (next: Range, force = false) => {
+    async (next: Range, force = false, background = false) => {
       const id = ++requestId.current;
-      setLoading(true);
+      if (!background) setLoading(true);
       try {
         const rows: LessonRow[] = await withRetry(() => getLessons(next, force));
         if (id !== requestId.current) return;
         setLessons(rows);
-        showInfo(`${rows.length} lessons loaded for this view.`);
+        // Drop selections that no longer exist in the loaded range.
+        setSelectedIds((current) => {
+          const existing = new Set(rows.map((row) => row.id));
+          const kept = current.filter((selectedId) => existing.has(selectedId));
+          return kept.length === current.length ? current : kept;
+        });
+        if (!background) showInfo(`${rows.length} lessons loaded for this view.`);
       } catch (error) {
         if (id !== requestId.current) return;
         showError(
@@ -158,7 +175,7 @@ export function useCalendarState() {
           () => loadRange(next, true),
         );
       } finally {
-        if (id === requestId.current) setLoading(false);
+        if (id === requestId.current && !background) setLoading(false);
       }
     },
     [getLessons, showError, showInfo],
@@ -169,24 +186,28 @@ export function useCalendarState() {
   }, [range, loadRange]);
 
   // ── Real-time sync ──
+  // Keep the current range in a ref so the channel is created once instead of
+  // tearing down and reconnecting every time the user changes the view.
+  const rangeRef = useRef(range);
+
   useEffect(() => {
     const channel = supabase
       .channel('admin-calendar-live')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'lessons' }, () => {
-        void loadRange(range, true);
+        void loadRange(rangeRef.current, true, true);
       })
       .subscribe((status: string) => {
         setConnected(status === 'SUBSCRIBED');
         if (status === 'CLOSED' || status === 'CHANNEL_ERROR') {
           showError('Live sync disconnected. Changes may not appear in real time.', () =>
-            loadRange(range, true),
+            loadRange(rangeRef.current, true),
           );
         }
       });
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [loadRange, range, supabase, showError]);
+  }, [loadRange, supabase, showError]);
 
   // ── Side effects ──
   useEffect(() => {
@@ -227,6 +248,19 @@ export function useCalendarState() {
     const storedSearch = sessionStorage.getItem('calendar-search');
     if (storedSearch) setSearch(storedSearch);
   }, []);
+
+  // A filter restored from a previous session may point at a deleted teacher.
+  useEffect(() => {
+    if (!teachers.length) return;
+    if (
+      filter !== 'all' &&
+      filter !== 'unassigned' &&
+      filter !== 'cancelled' &&
+      !teachers.some((teacher) => teacher.name === filter)
+    ) {
+      setFilter('all');
+    }
+  }, [teachers, filter]);
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 900px)');
@@ -436,24 +470,10 @@ export function useCalendarState() {
 
   const addLesson = useCallback(
     (date: string, startTime?: string, endTime?: string) => {
-      // 3b: Smart time suggestion — default to the latest end_time at same school on same day
-      let suggestedStart = startTime ?? '08:00';
-      let suggestedEnd = endTime ?? '09:00';
-      if (!startTime) {
-        const sameDaySchool = lessons
-          .filter((l) => l.lesson_date === date)
-          .sort((a, b) => b.end_time.localeCompare(a.end_time));
-        if (sameDaySchool.length > 0) {
-          suggestedStart = sameDaySchool[0].end_time.slice(0, 5);
-          // Suggest 1-hour duration from the suggested start
-          const [h, m] = suggestedStart.split(':').map(Number);
-          const totalMins = h * 60 + m + 60;
-          const endH = Math.floor(totalMins / 60) % 24;
-          const endM = totalMins % 60;
-          suggestedEnd = `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
-        }
-      }
-      setDraft(blankDraft(date, suggestedStart, suggestedEnd));
+      // Smart time suggestion: the latest end time already booked that day,
+      // falling back to 08:00–09:00. All-day selections get the same fallback.
+      const times = resolveLessonTimes(lessons, date, startTime, endTime);
+      setDraft(blankDraft(date, times.startTime, times.endTime));
       setDay(null);
       setDrawer(true);
     },
@@ -468,6 +488,9 @@ export function useCalendarState() {
       currentStart: key(arg.view.currentStart),
       currentEnd: key(arg.view.currentEnd),
     };
+    // Update the ref immediately so a realtime event that arrives before the
+    // next render reloads the range the user is actually looking at.
+    rangeRef.current = next;
     setRange((current) =>
       current.start === next.start &&
       current.end === next.end &&
@@ -479,46 +502,78 @@ export function useCalendarState() {
     );
   }, []);
 
+  const applyLessonTimeChange = useCallback(
+    async (lesson: LessonRow, date: string, start: string, end: string): Promise<boolean> => {
+      const before = lesson;
+      const optimistic: LessonRow = {
+        ...lesson,
+        lesson_date: date,
+        start_time: start,
+        end_time: end,
+      };
+      setLessons((current) => current.map((l) => (l.id === lesson.id ? optimistic : l)));
+      upsertCachedLesson(optimistic);
+
+      const { data, error } = await supabase
+        .from('lessons')
+        .update({ lesson_date: date, start_time: start, end_time: end })
+        .eq('id', lesson.id)
+        .select()
+        .single();
+      if (error) {
+        setLessons((current) => current.map((l) => (l.id === lesson.id ? before : l)));
+        upsertCachedLesson(before);
+        // Retry with the captured values — the dragged event has already been
+        // reverted, so passing the original change argument again would not work.
+        showError(`Could not move lesson: ${error.message}`, async () => {
+          await applyLessonTimeChange(lesson, date, start, end);
+        });
+        return false;
+      }
+      const saved = (data as LessonRow | null) ?? optimistic;
+      setLessons((current) => current.map((l) => (l.id === lesson.id ? saved : l)));
+      upsertCachedLesson(saved);
+      pushUndo({
+        label: 'moved',
+        mode: 'update',
+        before: [before],
+        after: [saved],
+        timestamp: Date.now(),
+      });
+      showInfo('Lesson moved and saved.');
+      return true;
+    },
+    [pushUndo, showError, showInfo, supabase, upsertCachedLesson],
+  );
+
   const move = async (arg: EventChangeArg) => {
     const startDate = arg.event.start;
     const endDate = arg.event.end;
     const moved = lessons.find((lesson) => lesson.id === arg.event.id);
-    if (!startDate || !endDate || !moved) {
+    const start = startDate?.toTimeString().slice(0, 5) ?? '';
+    const end = endDate?.toTimeString().slice(0, 5) ?? '';
+    if (!startDate || !endDate || !moved || !isTime(start) || !isTime(end) || end <= start) {
       arg.revert();
+      if (moved) showError('Lessons must end after they start.');
       return;
     }
-    const before = moved;
-    const date = key(startDate);
-    const start = startDate.toTimeString().slice(0, 5);
-    const end = endDate.toTimeString().slice(0, 5);
-
-    const optimistic: LessonRow = { ...moved, lesson_date: date, start_time: start, end_time: end };
-    setLessons((current) => current.map((l) => (l.id === moved.id ? optimistic : l)));
-    upsertCachedLesson(optimistic);
-
-    const { error } = await supabase
-      .from('lessons')
-      .update({ lesson_date: date, start_time: start, end_time: end })
-      .eq('id', moved.id);
-    if (error) {
-      setLessons((current) => current.map((l) => (l.id === moved.id ? moved : l)));
-      upsertCachedLesson(moved);
-      arg.revert();
-      showError(error.message, () => move(arg));
-      return;
-    }
-    pushUndo({
-      label: 'moved',
-      mode: 'update',
-      before: [before],
-      after: [optimistic],
-      timestamp: Date.now(),
-    });
-    showInfo('Lesson moved and saved.');
+    const ok = await applyLessonTimeChange(moved, key(startDate), start, end);
+    if (!ok) arg.revert();
   };
 
   const save = async () => {
-    if (!draft.school.trim() || !draft.className.trim()) return;
+    if (!draft.school.trim() || !draft.className.trim()) {
+      showError('Choose a school and class before saving.');
+      return;
+    }
+    if (!draft.date) {
+      showError('Choose a lesson date before saving.');
+      return;
+    }
+    if (!isTime(draft.startTime) || !isTime(draft.endTime) || draft.endTime <= draft.startTime) {
+      showError('Enter a valid time range — the end must be after the start.');
+      return;
+    }
     const isUpdate = Boolean(draft.id);
     const before = isUpdate ? lessons.find((l) => l.id === draft.id) : undefined;
     const payload = {
@@ -625,40 +680,108 @@ export function useCalendarState() {
   );
 
   const selectVisible = useCallback(
-    () =>
-      setSelectedIds((current) =>
-        current.length === visible.length ? [] : visible.map((lesson) => lesson.id),
-      ),
+    () => setSelectedIds((current) => nextSelection(current, visible.map((lesson) => lesson.id))),
     [visible],
   );
 
-  const bulkUpdate = async (changes: Partial<LessonRow>, label: string) => {
-    if (!selectedLessons.length) return;
-    const before = selectedLessons;
-    const previousLessons = lessons;
+  const updateLessons = useCallback(
+    async (
+      targets: LessonRow[],
+      changes: Partial<LessonRow>,
+      label: string,
+    ): Promise<boolean> => {
+      if (!targets.length) return false;
+      const ids = targets.map((lesson) => lesson.id);
+      const previous = targets;
 
-    setLessons((current) =>
-      current.map((l) => (selectedIds.includes(l.id) ? { ...l, ...changes } : l)),
-    );
-    setSelectedIds([]);
-
-    const { data, error } = await supabase
-      .from('lessons')
-      .update(changes)
-      .in('id', selectedIds)
-      .select();
-    if (error) {
-      setLessons(previousLessons);
-      showError(`Could not ${label.toLowerCase()}: ${error.message}`, () =>
-        bulkUpdate(changes, label),
+      setLessons((current) =>
+        current.map((lesson) => (ids.includes(lesson.id) ? { ...lesson, ...changes } : lesson)),
       );
-      return;
-    }
-    const after = (data ?? []) as LessonRow[];
-    setLessons((current) => current.map((l) => after.find((item) => item.id === l.id) ?? l));
-    after.forEach(upsertCachedLesson);
-    pushUndo({ label, mode: 'update', before, after, timestamp: Date.now() });
-    showInfo(`${after.length} lessons ${label.toLowerCase()}.`);
+
+      const { data, error } = await supabase
+        .from('lessons')
+        .update(changes)
+        .in('id', ids)
+        .select();
+      if (error) {
+        // Roll back and retry with the explicit rows we tried to change, so a
+        // retry still works after the selection has been cleared.
+        setLessons((current) =>
+          current.map((lesson) => previous.find((item) => item.id === lesson.id) ?? lesson),
+        );
+        showError(`Could not ${label.toLowerCase()}: ${error.message}`, async () => {
+          await updateLessons(previous, changes, label);
+        });
+        return false;
+      }
+
+      const updated = (data ?? []) as LessonRow[];
+      const after = updated.length
+        ? updated
+        : previous.map((lesson) => ({ ...lesson, ...changes }));
+      setLessons((current) =>
+        current.map((lesson) => after.find((item) => item.id === lesson.id) ?? lesson),
+      );
+      after.forEach(upsertCachedLesson);
+      pushUndo({ label, mode: 'update', before: previous, after, timestamp: Date.now() });
+      showInfo(`${after.length} lesson${after.length === 1 ? '' : 's'} ${label.toLowerCase()}.`);
+      return true;
+    },
+    [pushUndo, showError, showInfo, supabase, upsertCachedLesson],
+  );
+
+  /** Update exactly one lesson — used by the right-click menu. */
+  const updateLesson = useCallback(
+    (lesson: LessonRow, changes: Partial<LessonRow>, label: string) =>
+      updateLessons([lesson], changes, label),
+    [updateLessons],
+  );
+
+  /** Delete exactly one lesson without going through the editor drawer. */
+  const deleteLesson = useCallback(
+    async (lesson: LessonRow): Promise<boolean> => {
+      if (!window.confirm(`Delete the ${lesson.school} · ${lesson.class_name} lesson?`)) {
+        return false;
+      }
+      setLessons((current) => current.filter((item) => item.id !== lesson.id));
+      removeCachedLesson(lesson.id);
+
+      const { error } = await supabase.from('lessons').delete().eq('id', lesson.id);
+      if (error) {
+        setLessons((current) =>
+          current.some((item) => item.id === lesson.id)
+            ? current
+            : [...current, lesson].sort(
+                (a, b) =>
+                  a.lesson_date.localeCompare(b.lesson_date) ||
+                  a.start_time.localeCompare(b.start_time),
+              ),
+        );
+        upsertCachedLesson(lesson);
+        showError(`Could not delete lesson: ${error.message}`, async () => {
+          await deleteLesson(lesson);
+        });
+        return false;
+      }
+      pushUndo({
+        label: 'deleted',
+        mode: 'delete',
+        before: [lesson],
+        after: [],
+        timestamp: Date.now(),
+      });
+      showInfo('Lesson deleted.');
+      return true;
+    },
+    [pushUndo, removeCachedLesson, showError, showInfo, supabase, upsertCachedLesson],
+  );
+
+  const bulkUpdate = async (changes: Partial<LessonRow>, label: string) => {
+    const targets = selectedLessons;
+    if (!targets.length) return;
+    const ids = new Set(targets.map((lesson) => lesson.id));
+    const ok = await updateLessons(targets, changes, label);
+    if (ok) setSelectedIds((current) => current.filter((id) => !ids.has(id)));
   };
 
   const bulkMove = async () => {
@@ -673,96 +796,127 @@ export function useCalendarState() {
     )
       return;
     const before = selectedLessons;
-    const previousLessons = lessons;
+    const ids = before.map((lesson) => lesson.id);
+    const idSet = new Set(ids);
 
-    setLessons((current) => current.filter((l) => !selectedIds.includes(l.id)));
-    selectedLessons.forEach((l) => removeCachedLesson(l.id));
-    setSelectedIds([]);
+    setLessons((current) => current.filter((lesson) => !idSet.has(lesson.id)));
+    ids.forEach(removeCachedLesson);
 
-    const { error } = await supabase.from('lessons').delete().in('id', selectedIds);
+    const { error } = await supabase.from('lessons').delete().in('id', ids);
     if (error) {
-      setLessons(previousLessons);
+      setLessons((current) =>
+        [
+          ...current,
+          ...before.filter((lesson) => !current.some((item) => item.id === lesson.id)),
+        ].sort(
+          (a, b) =>
+            a.lesson_date.localeCompare(b.lesson_date) || a.start_time.localeCompare(b.start_time),
+        ),
+      );
       before.forEach(upsertCachedLesson);
       showError(`Could not delete lessons: ${error.message}`, () => bulkDelete());
       return;
     }
+    setSelectedIds((current) => current.filter((id) => !idSet.has(id)));
     pushUndo({ label: 'deleted', mode: 'delete', before, after: [], timestamp: Date.now() });
     showInfo(`${before.length} lessons deleted.`);
   };
 
-  const undoLast = async () => {
-    if (!undoStack.length) return;
-    const action = undoStack[0];
+  const undoLast = useCallback(async (): Promise<boolean> => {
+    if (undoingRef.current) return false;
+    const action = undoStackRef.current[0];
+    if (!action) return false;
+    undoingRef.current = true;
     setUndoing(true);
     let error: { message: string } | null = null;
-    if (action.mode === 'update') {
-      const result = await Promise.all(
-        action.before.map((lesson) =>
-          supabase
-            .from('lessons')
-            .update({
-              lesson_date: lesson.lesson_date,
-              school: lesson.school,
-              class_name: lesson.class_name,
-              start_time: lesson.start_time,
-              end_time: lesson.end_time,
-              teacher_name: lesson.teacher_name,
-              unavailable: lesson.unavailable,
-              cancelled: lesson.cancelled,
-              source: lesson.source,
-            })
-            .eq('id', lesson.id),
-        ),
-      );
-      error =
-        result.find((item: { error: { message: string } | null }) => item.error)?.error ?? null;
-    } else if (action.mode === 'delete') {
-      const result = await supabase.from('lessons').insert(action.before);
-      error = result.error;
-    } else {
-      const result = await supabase
-        .from('lessons')
-        .delete()
-        .in(
-          'id',
-          action.after.map((lesson) => lesson.id),
+    try {
+      if (action.mode === 'update') {
+        const result = await Promise.all(
+          action.before.map((lesson) =>
+            supabase
+              .from('lessons')
+              .update({
+                lesson_date: lesson.lesson_date,
+                school: lesson.school,
+                class_name: lesson.class_name,
+                start_time: lesson.start_time,
+                end_time: lesson.end_time,
+                teacher_name: lesson.teacher_name,
+                unavailable: lesson.unavailable,
+                cancelled: lesson.cancelled,
+                source: lesson.source,
+              })
+              .eq('id', lesson.id),
+          ),
         );
-      error = result.error;
-    }
-    if (error) {
-      showError(`Undo failed: ${error.message}`, () => undoLast());
-    } else {
-      setLessons((current) => {
-        if (action.mode === 'delete')
-          return [...current, ...action.before].sort(
-            (a, b) =>
-              a.lesson_date.localeCompare(b.lesson_date) ||
-              a.start_time.localeCompare(b.start_time),
+        error =
+          result.find((item: { error: { message: string } | null }) => item.error)?.error ?? null;
+      } else if (action.mode === 'delete') {
+        const result = await supabase.from('lessons').insert(action.before);
+        error = result.error;
+      } else {
+        const result = await supabase
+          .from('lessons')
+          .delete()
+          .in(
+            'id',
+            action.after.map((lesson) => lesson.id),
           );
-        if (action.mode === 'insert')
-          return current.filter((l) => !action.after.some((item) => item.id === l.id));
-        return current.map((l) => action.before.find((item) => item.id === l.id) ?? l);
-      });
-      action.before.forEach(upsertCachedLesson);
-      setUndoStack((prev) => prev.slice(1));
-      showInfo('Last change undone.');
+        error = result.error;
+      }
+    } catch (err) {
+      error = { message: err instanceof Error ? err.message : 'Unknown error' };
     }
-    setUndoing(false);
-  };
 
-  const dismissAllUndo = () => setUndoStack([]);
+    if (error) {
+      undoingRef.current = false;
+      setUndoing(false);
+      showError(`Undo failed: ${error.message}`, async () => {
+        await undoLast();
+      });
+      return false;
+    }
+
+    setLessons((current) => {
+      if (action.mode === 'delete')
+        return [...current, ...action.before].sort(
+          (a, b) =>
+            a.lesson_date.localeCompare(b.lesson_date) || a.start_time.localeCompare(b.start_time),
+        );
+      if (action.mode === 'insert')
+        return current.filter((l) => !action.after.some((item) => item.id === l.id));
+      return current.map((l) => action.before.find((item) => item.id === l.id) ?? l);
+    });
+    action.before.forEach(upsertCachedLesson);
+    // Pop the latest action from the ref and state together so a loop of
+    // undos never repeats the same action from a stale closure.
+    undoStackRef.current = undoStackRef.current.slice(1);
+    setUndoStack(undoStackRef.current);
+    showInfo('Last change undone.');
+    undoingRef.current = false;
+    setUndoing(false);
+    return true;
+  }, [showError, showInfo, supabase, upsertCachedLesson]);
+
+  const dismissAllUndo = useCallback(() => {
+    undoStackRef.current = [];
+    setUndoStack([]);
+  }, []);
 
   // 8a: Undo up to a specific action (undoes that action + all newer ones)
   const undoUpTo = useCallback(
     async (index: number) => {
-      // Simply call undoLast repeatedly — it already handles popping the stack
-      const count = index + 1;
+      const count = Math.min(index + 1, undoStackRef.current.length);
+      let undone = 0;
       for (let i = 0; i < count; i++) {
-        await undoLast();
+        if (!(await undoLast())) break;
+        undone += 1;
       }
-      showInfo('Changes undone.');
+      if (undone > 0 && undone === count) {
+        showInfo(`${undone} change${undone === 1 ? '' : 's'} undone.`);
+      }
     },
-    [undoLast],
+    [showInfo, undoLast],
   );
 
   const saveRecurring = async () => {
@@ -775,6 +929,14 @@ export function useCalendarState() {
       showError(
         'Complete the recurring lesson details, choose at least one weekday, and check the date range.',
       );
+      return;
+    }
+    if (
+      !isTime(recurringDraft.startTime) ||
+      !isTime(recurringDraft.endTime) ||
+      recurringDraft.endTime <= recurringDraft.startTime
+    ) {
+      showError('The recurring end time must be after the start time.');
       return;
     }
     const rows: Array<{
@@ -998,6 +1160,14 @@ export function useCalendarState() {
       showError('Complete the school and class for every lesson before saving.');
       return;
     }
+    if (
+      quickRows.some(
+        (row) => !isTime(row.startTime) || !isTime(row.endTime) || row.endTime <= row.startTime,
+      )
+    ) {
+      showError('Every quick-add lesson needs a valid time range — end must be after start.');
+      return;
+    }
     const payload = quickRows.map((row) => ({
       lesson_date: row.date,
       school: row.school.trim(),
@@ -1186,6 +1356,8 @@ export function useCalendarState() {
     remove,
     setSelection,
     selectVisible,
+    updateLesson,
+    deleteLesson,
     bulkUpdate,
     bulkMove,
     bulkDelete,

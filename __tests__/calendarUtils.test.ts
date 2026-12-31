@@ -13,8 +13,17 @@ import {
   blankRecurring,
   currentMonthRange,
   defaultTeacherColours,
+  isTime,
+  timeToMinutes,
+  minutesToTime,
+  addMinutesToTime,
+  suggestLessonTimes,
+  resolveLessonTimes,
+  parseSelectedRange,
+  nextSelection,
 } from '../app/admin/calendar/_components/calendarUtils';
 import { teacherInitials } from '../app/admin/calendar/_components/teacherInitials';
+import type { LessonRow } from '../app/providers/AppDataProvider';
 
 describe('key', () => {
   it('formats a date as YYYY-MM-DD', () => {
@@ -188,6 +197,183 @@ describe('defaultTeacherColours', () => {
     Object.values(defaultTeacherColours).forEach((colour) => {
       expect(colour).toMatch(/^#[0-9a-f]{6}$/i);
     });
+  });
+});
+
+const lessonFixture = (overrides: Partial<LessonRow> = {}): LessonRow => ({
+  id: 'lesson-1',
+  lesson_date: '2026-01-15',
+  school: 'Tampines Primary School',
+  class_name: '3A',
+  start_time: '09:00:00',
+  end_time: '10:00:00',
+  teacher_name: 'Ashley',
+  unavailable: false,
+  cancelled: false,
+  ...overrides,
+});
+
+describe('time helpers', () => {
+  it('validates 24-hour HH:MM values', () => {
+    expect(isTime('08:00')).toBe(true);
+    expect(isTime('23:59')).toBe(true);
+    expect(isTime('8:00')).toBe(false);
+    expect(isTime('24:00')).toBe(false);
+    expect(isTime('')).toBe(false);
+    expect(isTime(null)).toBe(false);
+  });
+
+  it('converts between times and minutes', () => {
+    expect(timeToMinutes('08:30')).toBe(510);
+    expect(timeToMinutes('nope')).toBeNull();
+    expect(minutesToTime(510)).toBe('08:30');
+    expect(minutesToTime(-20)).toBe('00:00');
+    expect(minutesToTime(24 * 60 + 30)).toBe('23:59');
+  });
+
+  it('adds minutes without crossing midnight', () => {
+    expect(addMinutesToTime('08:00', 60)).toBe('09:00');
+    expect(addMinutesToTime('23:30', 60)).toBeNull();
+    expect(addMinutesToTime('00:00', -1)).toBeNull();
+    expect(addMinutesToTime('bad', 60)).toBeNull();
+  });
+});
+
+describe('suggestLessonTimes', () => {
+  it('falls back to 08:00–09:00 when the day is empty', () => {
+    expect(suggestLessonTimes([], '2026-01-15')).toEqual({
+      startTime: '08:00',
+      endTime: '09:00',
+    });
+  });
+
+  it('continues after the latest lesson end time', () => {
+    const lessons = [
+      lessonFixture({ id: 'a', end_time: '11:00:00' }),
+      lessonFixture({ id: 'b', end_time: '15:00:00' }),
+    ];
+    expect(suggestLessonTimes(lessons, '2026-01-15')).toEqual({
+      startTime: '15:00',
+      endTime: '16:00',
+    });
+  });
+
+  it('ignores cancelled lessons and other dates', () => {
+    const lessons = [
+      lessonFixture({ id: 'a', end_time: '17:00:00', cancelled: true }),
+      lessonFixture({ id: 'b', end_time: '18:00:00', lesson_date: '2026-01-16' }),
+    ];
+    expect(suggestLessonTimes(lessons, '2026-01-15')).toEqual({
+      startTime: '08:00',
+      endTime: '09:00',
+    });
+  });
+
+  it('filters by school when one is supplied', () => {
+    const lessons = [
+      lessonFixture({ id: 'a', end_time: '14:00:00' }),
+      lessonFixture({ id: 'b', school: 'Clementi Primary School', end_time: '17:00:00' }),
+    ];
+    expect(suggestLessonTimes(lessons, '2026-01-15', 'Clementi Pri')).toEqual({
+      startTime: '17:00',
+      endTime: '18:00',
+    });
+  });
+
+  it('never wraps the suggested end past midnight', () => {
+    const lessons = [lessonFixture({ end_time: '23:30:00' })];
+    expect(suggestLessonTimes(lessons, '2026-01-15')).toEqual({
+      startTime: '23:30',
+      endTime: '23:59',
+    });
+  });
+
+  it('resets to the default when the day ends at 23:59', () => {
+    const lessons = [lessonFixture({ end_time: '23:59:00' })];
+    expect(suggestLessonTimes(lessons, '2026-01-15')).toEqual({
+      startTime: '08:00',
+      endTime: '09:00',
+    });
+  });
+});
+
+describe('resolveLessonTimes', () => {
+  it('keeps an explicit valid range', () => {
+    expect(resolveLessonTimes([], '2026-01-15', '10:00', '11:30')).toEqual({
+      startTime: '10:00',
+      endTime: '11:30',
+    });
+  });
+
+  it('uses the suggested slot for all-day selections', () => {
+    expect(resolveLessonTimes([], '2026-01-15', '', '')).toEqual({
+      startTime: '08:00',
+      endTime: '09:00',
+    });
+  });
+
+  it('repairs a reversed range instead of creating an invalid lesson', () => {
+    expect(resolveLessonTimes([], '2026-01-15', '11:00', '10:00')).toEqual({
+      startTime: '11:00',
+      endTime: '12:00',
+    });
+  });
+
+  it('clamps a late start to 23:59', () => {
+    expect(resolveLessonTimes([], '2026-01-15', '23:30', '')).toEqual({
+      startTime: '23:30',
+      endTime: '23:59',
+    });
+  });
+});
+
+describe('parseSelectedRange', () => {
+  it('extracts date and times from a timed selection', () => {
+    expect(parseSelectedRange('2026-01-15T09:00:00', '2026-01-15T10:30:00')).toEqual({
+      date: '2026-01-15',
+      startTime: '09:00',
+      endTime: '10:30',
+    });
+  });
+
+  it('treats a month-view all-day selection as having no times', () => {
+    expect(parseSelectedRange('2026-01-15', '2026-01-16')).toEqual({
+      date: '2026-01-15',
+      startTime: '',
+      endTime: '',
+    });
+  });
+
+  it('rejects reversed or malformed ranges', () => {
+    expect(parseSelectedRange('2026-01-15T11:00:00', '2026-01-15T10:00:00')).toEqual({
+      date: '2026-01-15',
+      startTime: '',
+      endTime: '',
+    });
+    expect(parseSelectedRange('not-a-date', 'nope')).toEqual({
+      date: 'not-a-date',
+      startTime: '',
+      endTime: '',
+    });
+  });
+});
+
+describe('nextSelection', () => {
+  it('adds all visible ids', () => {
+    expect(nextSelection(['a'], ['b', 'c'])).toEqual(['a', 'b', 'c']);
+  });
+
+  it('clears visible ids when every visible row is selected', () => {
+    expect(nextSelection(['a', 'b', 'c'], ['b', 'c'])).toEqual(['a']);
+  });
+
+  it('keeps ids that are not currently visible', () => {
+    expect(nextSelection(['x'], ['a'])).toEqual(['x', 'a']);
+    expect(nextSelection(['x'], [])).toEqual(['x']);
+  });
+
+  it('does not duplicate ids', () => {
+    expect(nextSelection(['a'], ['a', 'b'])).toEqual(['a', 'b']);
   });
 });
 

@@ -12,7 +12,7 @@ import {
   UserRound,
   Users,
 } from 'lucide-react';
-import { memo, useCallback, useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 
 type Summary = {
   today: string;
@@ -60,24 +60,38 @@ function SmartDashboard() {
   const [data, setData] = useState<Summary | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const requestId = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
 
   const load = useCallback(async () => {
+    const id = ++requestId.current;
+    // Cancel an in-flight refresh so an older response cannot overwrite a newer one.
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoading(true);
     setError('');
     try {
-      const response = await fetch('/api/dashboard-summary', { cache: 'no-store' });
+      const response = await fetch('/api/dashboard-summary', {
+        cache: 'no-store',
+        signal: controller.signal,
+      });
       const body = await response.json();
+      if (id !== requestId.current) return;
       if (!response.ok) throw new Error(body.error || 'Could not load AI dashboard.');
       setData(body);
     } catch (err) {
+      if (id !== requestId.current || (err as Error)?.name === 'AbortError') return;
+      // Keep the last successful summary visible; only surface the refresh error.
       setError(err instanceof Error ? err.message : 'Could not load dashboard.');
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void load();
+    return () => abortRef.current?.abort();
   }, [load]);
 
   return (
@@ -102,9 +116,15 @@ function SmartDashboard() {
           {loading ? <Loader2 className="spin" size={16} /> : <RefreshCw size={16} />} Refresh
         </button>
       </header>
-      {error ? (
-        <div className="summaryError">{error}</div>
-      ) : loading ? (
+      {error && (
+        <div className="summaryError" role="alert">
+          <span>{error}</span>
+          <button type="button" onClick={() => void load()} disabled={loading}>
+            Try again
+          </button>
+        </div>
+      )}
+      {loading && !data ? (
         <>
           <div className="summaryCards">
             {Array.from({ length: 6 }).map((_, i) => (
@@ -126,7 +146,7 @@ function SmartDashboard() {
             ))}
           </div>
         </>
-      ) : (
+      ) : data ? (
         <>
           <div className="summaryCards">
             <article>
@@ -219,7 +239,7 @@ function SmartDashboard() {
             </Link>
           </div>
         </>
-      )}
+      ) : null}
       <style jsx>{`
         .smartDashboard {
           margin: 0 0 16px;
@@ -326,7 +346,32 @@ function SmartDashboard() {
           font-style: normal;
         }
         .summaryError {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          margin: 0 0 10px;
+          padding: 10px 12px;
+          border: 1px solid rgba(251, 113, 133, 0.32);
+          border-radius: 11px;
+          background: rgba(251, 113, 133, 0.08);
           color: #fb7185;
+          font-size: 11px;
+        }
+        .summaryError button {
+          flex-shrink: 0;
+          border: 1px solid rgba(251, 113, 133, 0.45);
+          border-radius: 8px;
+          background: rgba(251, 113, 133, 0.14);
+          color: #fda4af;
+          padding: 6px 10px;
+          font-size: 11px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+        .summaryError button:disabled {
+          opacity: 0.55;
+          cursor: default;
         }
         .skeletonStat,
         .skeletonAlert {

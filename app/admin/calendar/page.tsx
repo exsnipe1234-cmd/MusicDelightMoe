@@ -46,16 +46,17 @@ export default function CalendarPage() {
   const handleMoveToTomorrow = useCallback(
     (lesson: LessonRow) => {
       const tomorrow = key(new Date(Date.now() + 86400000));
-      state.bulkUpdate({ lesson_date: tomorrow }, 'moved');
+      // Act on the right-clicked lesson, not on whatever happens to be selected.
+      void state.updateLesson(lesson, { lesson_date: tomorrow }, 'moved');
     },
-    [state.bulkUpdate],
+    [state.updateLesson],
   );
 
   const handleAssignTeacher = useCallback(
     (lesson: LessonRow, teacher: string) => {
-      state.bulkUpdate({ teacher_name: teacher, unavailable: false }, 'assigned');
+      void state.updateLesson(lesson, { teacher_name: teacher, unavailable: false }, 'assigned');
     },
-    [state.bulkUpdate],
+    [state.updateLesson],
   );
 
   return (
@@ -223,6 +224,10 @@ export default function CalendarPage() {
       <BulkToolbar
         selectedCount={state.selectedLessons.length}
         visibleCount={state.visible.length}
+        allVisibleSelected={
+          state.visible.length > 0 &&
+          state.visible.every((lesson) => state.selectedIds.includes(lesson.id))
+        }
         onSelectVisible={state.selectVisible}
         bulkDate={state.bulkDate}
         onBulkDateChange={state.setBulkDate}
@@ -346,13 +351,8 @@ export default function CalendarPage() {
         }}
         onMoveToTomorrow={handleMoveToTomorrow}
         onAssign={handleAssignTeacher}
-        onCancel={(lesson) => void state.bulkUpdate({ cancelled: true }, 'cancelled')}
-        onDelete={(lesson) => {
-          if (window.confirm('Delete this lesson?')) {
-            state.openLesson(lesson);
-            setTimeout(() => state.remove(), 50);
-          }
-        }}
+        onCancel={(lesson) => void state.updateLesson(lesson, { cancelled: true }, 'cancelled')}
+        onDelete={(lesson) => void state.deleteLesson(lesson)}
       />
     </main>
   );
