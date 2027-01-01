@@ -65,63 +65,6 @@
   overflow: hidden;
 }
 
-.fc .eventCard {
-  border-radius: 6px;
-}
-
-.fc .eventCard.isCancelled {
-  opacity: 0.55;
-  filter: saturate(0.65);
-}
-
-.fc .eventCard .eventTime {
-  font-variant-numeric: tabular-nums;
-  font-weight: 800;
-  opacity: 0.9;
-}
-
-.fc .eventCard .eventMain {
-  display: grid;
-  gap: 1px;
-  min-width: 0;
-}
-
-.fc .eventCard .eventTitleRow {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  min-width: 0;
-}
-
-.fc .eventCard .eventConflictIcon {
-  flex-shrink: 0;
-  color: #b45309;
-}
-
-.fc .eventCard .eventMapLink {
-  flex-shrink: 0;
-  color: inherit;
-  opacity: 0.65;
-  display: flex;
-}
-
-.fc .eventCard .eventMeta {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  overflow: hidden;
-}
-
-.fc .eventCard .eventDetailMeta {
-  display: inline-block;
-  width: fit-content;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.28);
-  font-size: 10px;
-  font-weight: 700;
-}
-
 .fc .eventCard.compact {
   display: grid;
   grid-template-columns: 38px minmax(0, 1fr) auto;

@@ -418,27 +418,6 @@ export function useCalendarState() {
     [lessons, selectedIds],
   );
 
-  const conflictIds = useMemo(() => {
-    const ids = new Set<string>();
-    const active = visible.filter((lesson) => !lesson.cancelled && lesson.teacher_name);
-    for (let i = 0; i < active.length; i += 1) {
-      for (let j = i + 1; j < active.length; j += 1) {
-        const first = active[i];
-        const second = active[j];
-        if (
-          first.teacher_name === second.teacher_name &&
-          first.lesson_date === second.lesson_date &&
-          first.start_time < second.end_time &&
-          second.start_time < first.end_time
-        ) {
-          ids.add(first.id);
-          ids.add(second.id);
-        }
-      }
-    }
-    return ids;
-  }, [visible]);
-
   const events = useMemo(
     () =>
       visible.map((lesson) => {
@@ -451,10 +430,10 @@ export function useCalendarState() {
           backgroundColor: teacherColour,
           borderColor: teacherColour,
           textColor: '#111827',
-          extendedProps: { ...lesson, teacherColour, hasConflict: conflictIds.has(lesson.id) },
+          extendedProps: { ...lesson, teacherColour },
         };
       }),
-    [visible, colour, conflictIds],
+    [visible, colour],
   );
 
   const workload = useMemo(() => {
