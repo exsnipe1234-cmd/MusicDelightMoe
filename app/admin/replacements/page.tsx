@@ -50,6 +50,29 @@ const shortTime = (value: string) => value.slice(0, 5);
 const overlaps = (aStart: string, aEnd: string, bStart: string, bEnd: string) =>
   aStart < bEnd && bStart < aEnd;
 
+function dedupeOpenTasks(tasks: Task[]): Task[] {
+  const seen = new Set<string>();
+  return tasks.filter((task) => {
+    if (task.status !== 'needs_replacement') return true;
+    const key =
+      task.lesson_id ??
+      [
+        task.original_teacher,
+        task.lesson_date,
+        task.start_time,
+        task.end_time,
+        task.school,
+        task.class_name,
+      ].join('|');
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+const isTaskPast = (task: Task) =>
+  new Date(`${task.lesson_date}T${task.end_time}`).getTime() < Date.now();
+
 export default function ReplacementQueuePage() {
   const supabase = useMemo(() => createClient(), []);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -97,7 +120,7 @@ export default function ReplacementQueuePage() {
       );
       setTasks([]);
     } else {
-      const loaded = (taskRows ?? []) as Task[];
+      const loaded = dedupeOpenTasks((taskRows ?? []) as Task[]);
       setTasks(loaded);
       setSelected((current) =>
         current
@@ -169,6 +192,27 @@ export default function ReplacementQueuePage() {
       setMessage(
         `${teacherName} is now assigned to ${task.school}. The calendar has been updated.`,
       );
+      await loadData();
+    }
+    setSavingId(null);
+  };
+
+  const closeTask = async (task: Task) => {
+    if (
+      !window.confirm(
+        `Close the replacement task for ${task.school} on ${prettyDate(task.lesson_date)}?`,
+      )
+    ) {
+      return;
+    }
+    setSavingId(task.id);
+    const { error } = await supabase
+      .from('replacement_tasks')
+      .update({ status: 'cancelled', updated_at: new Date().toISOString() })
+      .eq('id', task.id);
+    if (error) setMessage(`Could not close replacement: ${error.message}`);
+    else {
+      setMessage('Replacement task closed.');
       await loadData();
     }
     setSavingId(null);
@@ -264,6 +308,7 @@ export default function ReplacementQueuePage() {
                 {shortTime(task.start_time)}–{shortTime(task.end_time)}
               </em>
               <i>Original: {task.original_teacher}</i>
+              {isTaskPast(task) && <i className="past">Date passed — close or reschedule</i>}
             </button>
           ))}
           {!visibleTasks.length && (
@@ -298,38 +343,64 @@ export default function ReplacementQueuePage() {
               <div className="original">
                 Unavailable teacher <strong>{selected.original_teacher}</strong>
               </div>
-              <div className="suggestionHeading">
-                <div>
-                  <p>
-                    <Sparkles size={14} /> SMART SUGGESTIONS
-                  </p>
-                  <h3>Best available teachers</h3>
+              {isTaskPast(selected) ? (
+                <div className="pastNotice">
+                  <strong>This date has passed.</strong>
+                  <span>
+                    Assignments are disabled. Close the task, or move the lesson to a future date
+                    first if cover is still needed.
+                  </span>
+                  <button
+                    onClick={() => void closeTask(selected)}
+                    disabled={savingId === selected.id}
+                  >
+                    {savingId === selected.id ? (
+                      <Loader2 className="spin" size={15} />
+                    ) : (
+                      'Close task'
+                    )}
+                  </button>
                 </div>
-                <span>Conflict-checked</span>
-              </div>
-              <div className="suggestions">
-                {suggestions.map((suggestion, index) => (
-                  <article key={suggestion.name}>
-                    <div className="rank">#{index + 1}</div>
+              ) : (
+                <>
+                  <div className="suggestionHeading">
                     <div>
-                      <strong>{suggestion.name}</strong>
-                      <span>{suggestion.reasons.join(' · ')}</span>
+                      <p>
+                        <Sparkles size={14} /> SMART SUGGESTIONS
+                      </p>
+                      <h3>Best available teachers</h3>
                     </div>
-                    <b>{suggestion.score}%</b>
-                    <button
-                      onClick={() => void assign(selected, suggestion.name)}
-                      disabled={savingId === selected.id}
-                    >
-                      {savingId === selected.id ? <Loader2 className="spin" size={15} /> : 'Assign'}
-                    </button>
-                  </article>
-                ))}
-                {!suggestions.length && (
-                  <div className="empty">
-                    No conflict-free teachers are available for this time.
+                    <span>Conflict-checked</span>
                   </div>
-                )}
-              </div>
+                  <div className="suggestions">
+                    {suggestions.map((suggestion, index) => (
+                      <article key={suggestion.name}>
+                        <div className="rank">#{index + 1}</div>
+                        <div>
+                          <strong>{suggestion.name}</strong>
+                          <span>{suggestion.reasons.join(' · ')}</span>
+                        </div>
+                        <b>{suggestion.score}%</b>
+                        <button
+                          onClick={() => void assign(selected, suggestion.name)}
+                          disabled={savingId === selected.id}
+                        >
+                          {savingId === selected.id ? (
+                            <Loader2 className="spin" size={15} />
+                          ) : (
+                            'Assign'
+                          )}
+                        </button>
+                      </article>
+                    ))}
+                    {!suggestions.length && (
+                      <div className="empty">
+                        No conflict-free teachers are available for this time.
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
             </>
           ) : (
             <div className="empty large">
@@ -525,6 +596,35 @@ export default function ReplacementQueuePage() {
         }
         .task i {
           grid-column: 1/3;
+        }
+        .task i.past {
+          color: #fbbf24;
+          font-weight: 700;
+        }
+        .pastNotice {
+          display: grid;
+          gap: 8px;
+          padding: 16px;
+          border: 1px solid rgba(245, 158, 11, 0.3);
+          border-radius: 12px;
+          background: rgba(245, 158, 11, 0.08);
+        }
+        .pastNotice strong {
+          color: #fbbf24;
+        }
+        .pastNotice span {
+          color: #8d99ae;
+          font-size: 12px;
+        }
+        .pastNotice button {
+          justify-self: start;
+          border: 0;
+          border-radius: 9px;
+          background: #5d49d1;
+          color: #fff;
+          padding: 9px 13px;
+          cursor: pointer;
+          font-weight: 750;
         }
         .lessonHero {
           display: flex;
