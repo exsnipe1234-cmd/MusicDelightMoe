@@ -148,41 +148,6 @@ export default function CalendarPage() {
         </div>
       </header>
 
-      {/* 7c: Density toggle */}
-      <div className={styles.densityToggle}>
-        <span>Density</span>
-        <button
-          className={state.density === 'compact' ? styles.densityActive : ''}
-          onClick={() => {
-            state.setDensity('compact');
-            localStorage.setItem('music-delight-calendar-density', 'compact');
-          }}
-          title="Compact"
-        >
-          Compact
-        </button>
-        <button
-          className={state.density === 'comfortable' ? styles.densityActive : ''}
-          onClick={() => {
-            state.setDensity('comfortable');
-            localStorage.setItem('music-delight-calendar-density', 'comfortable');
-          }}
-          title="Comfortable"
-        >
-          Comfort
-        </button>
-        <button
-          className={state.density === 'spacious' ? styles.densityActive : ''}
-          onClick={() => {
-            state.setDensity('spacious');
-            localStorage.setItem('music-delight-calendar-density', 'spacious');
-          }}
-          title="Spacious"
-        >
-          Spacious
-        </button>
-      </div>
-
       <UndoBanner
         action={state.topAction}
         stackDepth={state.undoStack.length}
@@ -272,7 +237,6 @@ export default function CalendarPage() {
         mobileCalendar={state.mobileCalendar}
         nativeCalendar={state.nativeCalendar}
         dayMaxEvents={state.dayMaxEvents}
-        density={state.density}
         onDatesSet={state.onDatesSet}
         onDateClick={state.setDay}
         onEventClick={state.openLesson}

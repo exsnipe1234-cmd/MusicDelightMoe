@@ -89,11 +89,6 @@ export function useCalendarState() {
   const [connected, setConnected] = useState(true);
   const [workloadCollapsed, setWorkloadCollapsed] = useState(false);
   const [schoolWorkloadCollapsed, setSchoolWorkloadCollapsed] = useState(false);
-  const [density, setDensity] = useState<'compact' | 'comfortable' | 'spacious'>(() => {
-    if (typeof window === 'undefined') return 'comfortable';
-    const stored = window.localStorage.getItem('music-delight-calendar-density');
-    return stored === 'compact' || stored === 'spacious' ? stored : 'comfortable';
-  });
   const [undoHistoryOpen, setUndoHistoryOpen] = useState(false);
   const [dayMaxEvents, setDayMaxEvents] = useState(() => {
     if (typeof window === 'undefined') return 3;
@@ -1308,7 +1303,6 @@ export function useCalendarState() {
     topAction,
     workloadCollapsed,
     schoolWorkloadCollapsed,
-    density,
     undoHistoryOpen,
 
     // Derived
@@ -1344,7 +1338,6 @@ export function useCalendarState() {
     setDayMaxEvents,
     setWorkloadCollapsed,
     setSchoolWorkloadCollapsed,
-    setDensity,
     setUndoHistoryOpen,
 
     // Actions

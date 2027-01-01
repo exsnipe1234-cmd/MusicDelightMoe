@@ -22,7 +22,6 @@ type Props = {
   mobileCalendar: boolean;
   nativeCalendar: boolean;
   dayMaxEvents: number;
-  density: 'compact' | 'comfortable' | 'spacious';
   onDatesSet: (arg: DatesSetArg) => void;
   onDateClick: (date: string) => void;
   onEventClick: (lesson: LessonRow) => void;
@@ -40,7 +39,6 @@ function CalendarView({
   mobileCalendar,
   nativeCalendar,
   dayMaxEvents,
-  density,
   onDatesSet,
   onDateClick,
   onEventClick,
@@ -174,7 +172,7 @@ function CalendarView({
   );
 
   return (
-    <section className={styles.calendarCard} aria-label="Lesson calendar" data-density={density}>
+    <section className={styles.calendarCard} aria-label="Lesson calendar">
       {loading && events.length === 0 ? (
         <div className={styles.skeletonGrid} role="status" aria-label="Loading calendar">
           {WEEKDAYS.map((day) => (
