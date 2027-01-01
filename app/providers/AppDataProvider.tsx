@@ -95,7 +95,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         const { data, error } = await supabase
           .from('lessons')
           .select(
-            'id,lesson_date,school,class_name,start_time,end_time,teacher_name,unavailable,cancelled',
+            'id,lesson_date,school,class_name,start_time,end_time,teacher_name,unavailable,cancelled,source',
           )
           .gte('lesson_date', range.start)
           .lt('lesson_date', range.end)

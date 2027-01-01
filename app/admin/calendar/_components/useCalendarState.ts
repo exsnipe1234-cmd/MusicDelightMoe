@@ -28,6 +28,7 @@ import {
   nextSelection,
   resolveLessonTimes,
   weeksSpanned,
+  createRecurringSeriesSource,
 } from './calendarUtils';
 
 const MAX_UNDO = 20;
@@ -508,6 +509,7 @@ export function useCalendarState() {
       teacher: lesson.teacher_name ?? '',
       unavailable: lesson.unavailable,
       cancelled: lesson.cancelled,
+      source: lesson.source,
     });
     setDay(null);
     setDrawer(true);
@@ -630,7 +632,7 @@ export function useCalendarState() {
       teacher_name: draft.teacher || null,
       unavailable: draft.unavailable,
       cancelled: draft.cancelled,
-      source: isUpdate ? 'manual' : 'calendar-editor',
+      source: draft.source ?? (isUpdate ? 'manual' : 'calendar-editor'),
     };
 
     const optimisticId = isUpdate ? draft.id! : tempId();
@@ -1004,6 +1006,7 @@ export function useCalendarState() {
       cancelled: boolean;
       source: string;
     }> = [];
+    const seriesSource = createRecurringSeriesSource();
     const cursor = new Date(`${recurringDraft.startDate}T12:00:00`);
     const end = new Date(`${recurringDraft.endDate}T12:00:00`);
     while (cursor <= end) {
@@ -1017,7 +1020,7 @@ export function useCalendarState() {
           teacher_name: recurringDraft.teacher || null,
           unavailable: false,
           cancelled: false,
-          source: 'recurring-calendar',
+          source: seriesSource,
         });
       cursor.setDate(cursor.getDate() + 1);
     }
@@ -1160,7 +1163,8 @@ export function useCalendarState() {
   };
 
   const duplicateLesson = () => {
-    setDraft((current) => ({ ...current, id: undefined }));
+    // A duplicate starts a new record, not a new member of a recurring series.
+    setDraft((current) => ({ ...current, id: undefined, source: undefined }));
     setDrawer(true);
   };
 

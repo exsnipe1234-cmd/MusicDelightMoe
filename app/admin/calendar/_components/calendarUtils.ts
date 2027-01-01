@@ -10,6 +10,7 @@ export type Draft = {
   teacher: string;
   unavailable: boolean;
   cancelled: boolean;
+  source?: string;
 };
 export type Range = {
   start: string;
@@ -45,6 +46,14 @@ export type RecurringDraft = {
   weekdays: number[];
 };
 export type NativeWindow = Window & { Capacitor?: { isNativePlatform?: () => boolean } };
+
+export const RECURRING_SERIES_PREFIX = 'recurring-calendar:';
+
+export const createRecurringSeriesSource = () =>
+  `${RECURRING_SERIES_PREFIX}${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+export const isRecurringSeriesSource = (source?: string | null): source is string =>
+  Boolean(source?.startsWith(RECURRING_SERIES_PREFIX));
 
 export const blankDraft = (
   date = new Date().toISOString().slice(0, 10),

@@ -22,6 +22,9 @@ import {
   parseSelectedRange,
   nextSelection,
   weeksSpanned,
+  createRecurringSeriesSource,
+  isRecurringSeriesSource,
+  RECURRING_SERIES_PREFIX,
 } from '../app/admin/calendar/_components/calendarUtils';
 import { teacherInitials } from '../app/admin/calendar/_components/teacherInitials';
 import type { LessonRow } from '../app/providers/AppDataProvider';
@@ -393,6 +396,22 @@ describe('weeksSpanned', () => {
 
   it('falls back to one week for invalid dates', () => {
     expect(weeksSpanned('nope', '2026-11-03')).toBe(1);
+  });
+});
+
+describe('recurring series source', () => {
+  it('creates a unique tagged source', () => {
+    const first = createRecurringSeriesSource();
+    const second = createRecurringSeriesSource();
+    expect(first.startsWith(RECURRING_SERIES_PREFIX)).toBe(true);
+    expect(first).not.toBe(second);
+    expect(isRecurringSeriesSource(first)).toBe(true);
+  });
+
+  it('does not treat legacy or manual rows as series', () => {
+    expect(isRecurringSeriesSource('recurring-calendar')).toBe(false);
+    expect(isRecurringSeriesSource('manual')).toBe(false);
+    expect(isRecurringSeriesSource(undefined)).toBe(false);
   });
 });
 
