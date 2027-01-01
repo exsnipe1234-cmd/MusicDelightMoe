@@ -1,7 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { CalendarDays, CalendarPlus, LayoutGrid, List, Plus, WifiOff } from 'lucide-react';
+import {
+  CalendarDays,
+  CalendarPlus,
+  Download,
+  LayoutGrid,
+  List,
+  Plus,
+  WifiOff,
+} from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { useCalendarState } from './_components/useCalendarState';
 import type { LessonRow } from '../../providers/AppDataProvider';
@@ -135,6 +143,9 @@ export default function CalendarPage() {
             }}
           >
             <CalendarPlus size={17} /> Recurring
+          </button>
+          <button className={styles.exportButton} onClick={state.exportCalendarIcs}>
+            <Download size={17} /> Calendar ICS
           </button>
           <button className={styles.exportButton} onClick={state.exportCalendarPdf}>
             <CalendarDays size={17} /> Calendar PDF

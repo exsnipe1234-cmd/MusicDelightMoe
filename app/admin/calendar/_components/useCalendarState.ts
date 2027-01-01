@@ -8,6 +8,7 @@ import { createClient } from '../../../../utils/supabase/client';
 import { LessonRow, useAppData } from '../../../providers/AppDataProvider';
 import { useKeyboardShortcuts } from './useKeyboardShortcuts';
 import { openPrintPreview, buildCalendarPdfBody, buildSchedulePdfBody } from './PdfExport';
+import { buildIcs, downloadIcs } from './icsExport';
 import {
   type Draft,
   type Range,
@@ -1319,6 +1320,27 @@ export function useCalendarState() {
     );
   };
 
+  const exportCalendarIcs = () => {
+    if (!exportLessons.length) {
+      showError('There are no visible lessons to export.');
+      return;
+    }
+    const name =
+      filter === 'all'
+        ? 'Music Delight Calendar'
+        : filter === 'unassigned'
+          ? 'Unassigned Lessons'
+          : filter === 'cancelled'
+            ? 'Cancelled Classes'
+            : `${filter} Calendar`;
+    const filename = `music-delight-${name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')}`;
+    downloadIcs(filename, buildIcs(exportLessons, name));
+    showInfo('Calendar ICS downloaded.');
+  };
+
   const topAction = undoStack[0] ?? null;
 
   return {
@@ -1438,5 +1460,6 @@ export function useCalendarState() {
     retryFailed,
     exportCalendarPdf,
     exportSchedulePdf,
+    exportCalendarIcs,
   };
 }
