@@ -92,7 +92,7 @@ function CalendarView({
             <span className="teacherBadge" aria-hidden="true">
               {initials}
             </span>
-            {teacherName}
+            {lessonLabel ? `${lessonLabel} · ${teacherName}` : teacherName}
           </small>
         </div>
       ) : (
