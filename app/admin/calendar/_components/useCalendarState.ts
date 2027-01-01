@@ -22,6 +22,7 @@ import {
   key,
   currentMonthRange,
   normalizeSchool,
+  displaySchoolName,
   defaultTeacherColours,
   colourFromName,
   isTime,
@@ -330,17 +331,16 @@ export function useCalendarState() {
 
   // ── Derived State ──
   const schools = useMemo(() => {
-    const seen = new Set<string>();
-    return lessons
-      .map((lesson) => lesson.school)
-      .filter(Boolean)
-      .filter((school) => {
-        const k = normalizeSchool(school);
-        if (seen.has(k)) return false;
-        seen.add(k);
-        return true;
-      })
-      .sort((a, b) => a.localeCompare(b));
+    const labels = new Map<string, string>();
+    for (const lesson of lessons) {
+      if (!lesson.school) continue;
+      const key = normalizeSchool(lesson.school);
+      const display = displaySchoolName(lesson.school) || lesson.school;
+      const current = labels.get(key);
+      // Prefer the most descriptive variant (e.g. "Monfort Junior School").
+      if (!current || display.length > current.length) labels.set(key, display);
+    }
+    return [...labels.values()].sort((a, b) => a.localeCompare(b));
   }, [lessons]);
 
   const classesForSchool = useCallback(
@@ -455,9 +455,10 @@ export function useCalendarState() {
       .filter((lesson) => !lesson.cancelled)
       .forEach((lesson) => {
         const group = normalizeSchool(lesson.school);
+        const display = displaySchoolName(lesson.school) || lesson.school;
         const current = groups.get(group);
         groups.set(group, {
-          name: current?.name ?? lesson.school,
+          name: current && current.name.length >= display.length ? current.name : display,
           count: (current?.count ?? 0) + 1,
         });
       });

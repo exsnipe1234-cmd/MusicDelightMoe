@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   key,
   normalizeSchool,
+  displaySchoolName,
   rgba,
   flatColour,
   escapeHtml,
@@ -45,28 +46,50 @@ describe('key', () => {
 
 describe('normalizeSchool', () => {
   it('lowercases and removes parentheticals', () => {
-    expect(normalizeSchool('Ang Mo Kio Primary School (AMK)')).toBe('ang mo kio primary school');
+    expect(normalizeSchool('Ang Mo Kio Primary School (AMK)')).toBe('ang mo kio|primary');
   });
 
   it('expands "pri" to "primary school"', () => {
-    expect(normalizeSchool('Tampines Pri')).toBe('tampines primary school');
+    expect(normalizeSchool('Tampines Pri')).toBe('tampines|primary');
   });
 
   it('expands "ps" to "primary school"', () => {
-    expect(normalizeSchool('Hougang PS')).toBe('hougang primary school');
+    expect(normalizeSchool('Hougang PS')).toBe('hougang|primary');
   });
 
   it('removes trailing class codes', () => {
-    expect(normalizeSchool('Clementi Primary School 3A')).toBe('clementi primary school');
+    expect(normalizeSchool('Clementi Primary School 3A')).toBe('clementi|primary');
   });
 
   it('collapses multiple spaces', () => {
-    expect(normalizeSchool('  River   Valley   High  ')).toBe('river valley high');
+    expect(normalizeSchool('  River   Valley   High  ')).toBe('river valley|high');
   });
 
-  it('does not strip "cca" when not handled', () => {
-    // normalizeSchool does not strip CCA — the regex targets "pri"/"ps" only
-    expect(normalizeSchool('Nan Chiau CCA')).toBe('nan chiau cca');
+  it('strips CCA suffixes', () => {
+    expect(normalizeSchool('Nan Chiau CCA')).toBe('nan chiau');
+    expect(normalizeSchool('Farer Park MCCA')).toBe('farer park');
+  });
+
+  it('treats class-code variants as the same school', () => {
+    expect(normalizeSchool('Chongfu School 5A')).toBe(normalizeSchool('Chongfu School'));
+    expect(normalizeSchool('Rulang Pri 5A')).toBe(normalizeSchool('Rulang Primary School'));
+  });
+
+  it('treats optional school-level suffixes as the same school', () => {
+    expect(normalizeSchool('Monfort Junior')).toBe(normalizeSchool('Monfort Junior School'));
+    expect(normalizeSchool('Mee Toh')).toBe(normalizeSchool('Mee Toh School'));
+  });
+});
+
+describe('displaySchoolName', () => {
+  it('removes class codes and expands abbreviations', () => {
+    expect(displaySchoolName('Rulang Pri 5A')).toBe('Rulang Primary School');
+    expect(displaySchoolName('Bukit Timah PS')).toBe('Bukit Timah Primary School');
+    expect(displaySchoolName('Chongfu School 5A')).toBe('Chongfu School');
+  });
+
+  it('removes CCA suffixes', () => {
+    expect(displaySchoolName('Farer Park CCA')).toBe('Farer Park');
   });
 });
 

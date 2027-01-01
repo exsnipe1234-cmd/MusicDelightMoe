@@ -170,14 +170,54 @@ export const mapsSchool = (value: string) => {
 export const mapsUrl = (school: string) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${mapsSchool(school)} Singapore`)}`;
 
-export const normalizeSchool = (value: string) =>
-  value
+/**
+ * Stable grouping key for school names. Handles class suffixes (5A), CCA/MCCA,
+ * abbreviations (Pri/PS/Sec/JC), and optional "School" suffixes.
+ */
+export const normalizeSchool = (value: string): string => {
+  let text = value
     .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[.,'’]/g, '')
     .replace(/\s*\([^)]*\)\s*/g, ' ')
-    .replace(/\bpri\b/g, 'primary school')
-    .replace(/\bps\b(?!\s+school)/g, 'primary school')
-    .replace(/\bprimary school\b\s+primary school\b/g, 'primary school')
-    .replace(/\s+[a-z]?\d{1,2}[a-z]{0,3}\s*$/g, '')
+    .replace(/\bpri\b/g, ' primary ')
+    .replace(/\bps\b/g, ' primary ')
+    .replace(/\bsec\b/g, ' secondary ')
+    .replace(/\bjc\b/g, ' junior college ')
+    .replace(/\b(mcca|cca)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  let level = '';
+  if (/\bjunior college\b/.test(text)) level = 'junior college';
+  else if (/\bsecondary\b/.test(text)) level = 'secondary';
+  else if (/\bprimary\b/.test(text)) level = 'primary';
+  else if (/\bjunior\b/.test(text)) level = 'junior';
+  else if (/\bhigh\b/.test(text)) level = 'high';
+
+  text = text
+    .replace(/\bjunior college\b/g, ' ')
+    .replace(/\bsecondary\b/g, ' ')
+    .replace(/\bprimary\b/g, ' ')
+    .replace(/\bjunior\b/g, ' ')
+    .replace(/\bhigh\b/g, ' ')
+    .replace(/\bschool\b/g, ' ')
+    .replace(/\s+[a-z]?\d{1,2}[a-z]{0,3}\s*$/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return level ? `${text}|${level}` : text;
+};
+
+/** Human label with class codes removed and common abbreviations expanded. */
+export const displaySchoolName = (value: string): string =>
+  value
+    .replace(/\s*\([^)]*\)\s*/g, ' ')
+    .replace(/\b(mcca|cca)\b/gi, ' ')
+    .replace(/\bpri\b/gi, 'Primary School')
+    .replace(/\bps\b/gi, 'Primary School')
+    .replace(/\bsec\b/gi, 'Secondary School')
+    .replace(/\s+[a-z]?\d{1,2}[a-z]{0,3}\s*$/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
