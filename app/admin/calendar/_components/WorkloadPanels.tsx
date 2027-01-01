@@ -74,10 +74,10 @@ function WorkloadPanels({
             ) : (
               teacherWorkload.map(({ name, count, hours }) => {
                 const weeklyMax = teacherMaxHours.get(name);
-                const maxHours = weeklyMax ? weeklyMax * rangeWeeks : undefined;
-                const pct = maxHours ? Math.min(100, (hours / maxHours) * 100) : 0;
-                const isOver = maxHours ? hours > maxHours : false;
-                const isWarn = maxHours ? hours >= maxHours * 0.8 && !isOver : false;
+                const averageWeekly = hours / Math.max(1, rangeWeeks);
+                const pct = weeklyMax ? Math.min(100, (averageWeekly / weeklyMax) * 100) : 0;
+                const isOver = weeklyMax ? averageWeekly > weeklyMax : false;
+                const isWarn = weeklyMax ? averageWeekly >= weeklyMax * 0.8 && !isOver : false;
                 return (
                   <button
                     key={name}
@@ -91,10 +91,10 @@ function WorkloadPanels({
                     <span>{name}</span>
                     <strong>{count}</strong>
                     <small>{hours.toFixed(1)}h</small>
-                    {maxHours && (
+                    {weeklyMax && (
                       <div
                         className={`${styles.workloadBar} ${isOver ? styles.workloadBarOver : isWarn ? styles.workloadBarWarn : ''}`}
-                        title={`${hours.toFixed(1)} / ${maxHours}h target (${rangeWeeks} week${rangeWeeks === 1 ? '' : 's'})`}
+                        title={`${hours.toFixed(1)}h total · ${averageWeekly.toFixed(1)}h/week avg / ${weeklyMax}h weekly target`}
                       >
                         <div style={{ width: `${pct}%` }} />
                       </div>

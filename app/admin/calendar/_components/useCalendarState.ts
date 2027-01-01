@@ -30,6 +30,7 @@ import {
   weeksSpanned,
   createRecurringSeriesSource,
   isRecurringSeriesSource,
+  contrastTextColour,
 } from './calendarUtils';
 
 const MAX_UNDO = 20;
@@ -414,7 +415,7 @@ export function useCalendarState() {
           end: `${lesson.lesson_date}T${lesson.end_time.slice(0, 5)}`,
           backgroundColor: teacherColour,
           borderColor: teacherColour,
-          textColor: '#1a1a2e',
+          textColor: contrastTextColour(teacherColour),
           extendedProps: { ...lesson, teacherColour },
         };
       }),

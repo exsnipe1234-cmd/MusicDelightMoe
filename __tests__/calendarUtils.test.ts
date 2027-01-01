@@ -25,6 +25,7 @@ import {
   createRecurringSeriesSource,
   isRecurringSeriesSource,
   RECURRING_SERIES_PREFIX,
+  contrastTextColour,
 } from '../app/admin/calendar/_components/calendarUtils';
 import { teacherInitials } from '../app/admin/calendar/_components/teacherInitials';
 import type { LessonRow } from '../app/providers/AppDataProvider';
@@ -412,6 +413,18 @@ describe('recurring series source', () => {
     expect(isRecurringSeriesSource('recurring-calendar')).toBe(false);
     expect(isRecurringSeriesSource('manual')).toBe(false);
     expect(isRecurringSeriesSource(undefined)).toBe(false);
+  });
+});
+
+describe('contrastTextColour', () => {
+  it('uses dark text on light teacher colours', () => {
+    expect(contrastTextColour('#d6b94c')).toBe('#1a1a2e');
+    expect(contrastTextColour('#f0f0f0')).toBe('#1a1a2e');
+  });
+
+  it('uses white text on dark teacher colours', () => {
+    expect(contrastTextColour('#1a1a2e')).toBe('#ffffff');
+    expect(contrastTextColour('#345')).toBe('#ffffff');
   });
 });
 

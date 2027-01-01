@@ -8,7 +8,7 @@ import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin, { DateClickArg } from '@fullcalendar/interaction';
 import { MapPin } from 'lucide-react';
 import type { LessonRow } from '../../../providers/AppDataProvider';
-import { mapsUrl, parseSelectedRange } from './calendarUtils';
+import { contrastTextColour, mapsUrl, parseSelectedRange } from './calendarUtils';
 import { teacherInitials } from './teacherInitials';
 import styles from './calendar.module.css';
 
@@ -120,7 +120,7 @@ function CalendarView({
       const color = info.event.extendedProps.teacherColour as string | undefined;
       if (color) {
         info.el.style.setProperty('background-color', color, 'important');
-        info.el.style.setProperty('color', '#1a1a2e', 'important');
+        info.el.style.setProperty('color', contrastTextColour(color), 'important');
       }
       // 7b: Right-click context menu. Keep a reference so it can be removed
       // when FullCalendar reuses the element, otherwise listeners pile up.

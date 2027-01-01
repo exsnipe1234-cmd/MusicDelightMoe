@@ -316,6 +316,25 @@ export const nextSelection = (current: string[], visibleIds: string[]): string[]
   return [...new Set([...current, ...visibleIds])];
 };
 
+/** Choose dark or light text that stays readable on a hex background. */
+export const contrastTextColour = (hex: string): string => {
+  const safe = hex.replace('#', '');
+  const full =
+    safe.length === 3
+      ? safe
+          .split('')
+          .map((part) => part + part)
+          .join('')
+      : safe;
+  const value = Number.parseInt(full, 16);
+  if (!Number.isFinite(value)) return '#1a1a2e';
+  const red = (value >> 16) & 255;
+  const green = (value >> 8) & 255;
+  const blue = value & 255;
+  const luminance = (0.299 * red + 0.587 * green + 0.114 * blue) / 255;
+  return luminance > 0.62 ? '#1a1a2e' : '#ffffff';
+};
+
 /**
  * Generate a deterministic hex colour from a teacher name using a simple hash.
  * Falls back to #7c8cff for empty/null names.
