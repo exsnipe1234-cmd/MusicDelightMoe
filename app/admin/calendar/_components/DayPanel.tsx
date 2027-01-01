@@ -12,7 +12,7 @@ type Props = {
   day: string;
   dayLessons: LessonRow[];
   onClose: () => void;
-  onAddLesson: (date: string) => void;
+  onAddLesson: (date: string, startTime?: string, endTime?: string) => void;
   onOpenLesson: (lesson: LessonRow) => void;
   onCopyToQuickAdd: () => void;
   onCopyToDates: () => void;
@@ -41,6 +41,15 @@ function DayPanel({
     month: 'short',
     year: 'numeric',
   }).format(new Date(`${day}T12:00:00`));
+
+  const hours = Array.from(
+    new Set([
+      ...Array.from({ length: 16 }, (_, index) => 6 + index),
+      ...dayLessons.map((lesson) => Math.floor(Number(lesson.start_time.slice(0, 2)))),
+    ]),
+  )
+    .filter(Number.isFinite)
+    .sort((a, b) => a - b);
 
   return (
     <div className={styles.drawerBackdrop} onMouseDown={onClose}>
@@ -95,48 +104,70 @@ function DayPanel({
             </button>
           </>
         )}
-        <div className={styles.dayLessonList} role="list">
-          {dayLessons.length === 0 ? (
-            <div className={styles.noDayLessons}>No lessons for this date.</div>
-          ) : (
-            dayLessons.map((lesson) => {
-              const initials = teacherInitials(lesson.teacher_name);
-              const teacherName = lesson.teacher_name ?? 'Unassigned';
-              return (
-                <button
-                  key={lesson.id}
-                  onClick={() => onOpenLesson(lesson)}
-                  style={{ borderLeftColor: teacherColour(lesson.teacher_name) }}
-                  role="listitem"
-                  aria-label={`${lesson.start_time.slice(0, 5)} to ${lesson.end_time.slice(0, 5)}: ${lesson.school}, ${[lesson.class_name, lesson.programme].filter(Boolean).join(', ')}, ${teacherName}`}
-                >
-                  <strong>
-                    {lesson.start_time.slice(0, 5)}-{lesson.end_time.slice(0, 5)}
-                  </strong>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
-                    <span style={{ flex: 1 }}>{lesson.school}</span>
-                    <a
-                      href={mapsUrl(lesson.school)}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      style={{ flexShrink: 0, color: 'inherit', opacity: 0.65, display: 'flex' }}
-                      aria-label={`Open ${lesson.school} in Google Maps`}
+        <div className={styles.dayTimeline}>
+          {hours.map((hour) => {
+            const hourLessons = dayLessons.filter(
+              (lesson) => Math.floor(Number(lesson.start_time.slice(0, 2))) === hour,
+            );
+            return (
+              <div className={styles.dayTimelineRow} key={hour}>
+                <span className={styles.dayTimelineHour}>
+                  {String(hour).padStart(2, '0')}:00
+                </span>
+                <div className={styles.dayTimelineSlot}>
+                  {hourLessons.map((lesson) => {
+                    const initials = teacherInitials(lesson.teacher_name);
+                    const teacherName = lesson.teacher_name ?? 'Unassigned';
+                    return (
+                      <button
+                        key={lesson.id}
+                        className={styles.dayTimelineLesson}
+                        onClick={() => onOpenLesson(lesson)}
+                        style={{ borderLeftColor: teacherColour(lesson.teacher_name) }}
+                        aria-label={`${lesson.start_time.slice(0, 5)} to ${lesson.end_time.slice(0, 5)}: ${lesson.school}, ${[lesson.class_name, lesson.programme].filter(Boolean).join(', ')}, ${teacherName}`}
+                      >
+                        <strong>
+                          {lesson.start_time.slice(0, 5)}–{lesson.end_time.slice(0, 5)}
+                        </strong>
+                        <span className={styles.dayTimelineTitle}>{lesson.school}</span>
+                        <small>
+                          <span className="teacherBadge" aria-hidden="true">
+                            {initials}
+                          </span>
+                          {[lesson.class_name, lesson.programme].filter(Boolean).join(' · ')} ·{' '}
+                          {teacherName}
+                        </small>
+                        <a
+                          href={mapsUrl(lesson.school)}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className={styles.dayTimelineMap}
+                          aria-label={`Open ${lesson.school} in Google Maps`}
+                        >
+                          <MapPin size={11} aria-hidden="true" />
+                        </a>
+                      </button>
+                    );
+                  })}
+                  {hourLessons.length === 0 && (
+                    <button
+                      className={styles.dayEmptySlot}
+                      onClick={() =>
+                        onAddLesson(
+                          day,
+                          `${String(hour).padStart(2, '0')}:00`,
+                          `${String(Math.min(23, hour + 1)).padStart(2, '0')}:00`,
+                        )
+                      }
                     >
-                      <MapPin size={11} aria-hidden="true" />
-                    </a>
-                  </span>
-                  <small style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <span className="teacherBadge" aria-hidden="true">
-                      {initials}
-                    </span>
-                    {[lesson.class_name, lesson.programme].filter(Boolean).join(' · ')} ·{' '}
-                    {teacherName}
-                  </small>
-                </button>
-              );
-            })
-          )}
+                      + Add lesson
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       </aside>
     </div>

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {
   CalendarDays,
   CalendarPlus,
+  ChevronDown,
   Download,
   LayoutGrid,
   List,
@@ -54,6 +55,11 @@ export default function CalendarPage() {
     document.addEventListener('fullscreenchange', onFullscreenChange);
     return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
   }, []);
+
+  const closeExportMenu = (event: React.MouseEvent<HTMLElement>) => {
+    const details = event.currentTarget.closest('details');
+    if (details) details.open = false;
+  };
 
   const toggleFocus = useCallback(async () => {
     if (focusMode) {
@@ -187,18 +193,40 @@ export default function CalendarPage() {
           >
             <CalendarPlus size={17} /> Recurring
           </button>
-          <button className={styles.exportButton} onClick={state.exportCalendarIcs}>
-            <Download size={17} /> Calendar ICS
-          </button>
-          <button className={styles.exportButton} onClick={state.exportCalendarPdf}>
-            <CalendarDays size={17} /> Calendar PDF
-          </button>
-          <button className={styles.exportButton} onClick={state.exportSchedulePdf}>
-            <List size={17} /> Schedule PDF
-          </button>
-          <Link href="/admin/conflicts" className={styles.conflictLink}>
-            Conflicts
-          </Link>
+          <details className={styles.exportMenu}>
+            <summary className={styles.exportButton}>
+              <Download size={17} /> Export <ChevronDown size={14} />
+            </summary>
+            <div className={styles.exportMenuList}>
+              <button
+                onClick={(event) => {
+                  closeExportMenu(event);
+                  state.exportCalendarIcs();
+                }}
+              >
+                <Download size={15} /> Calendar ICS
+              </button>
+              <button
+                onClick={(event) => {
+                  closeExportMenu(event);
+                  state.exportCalendarPdf();
+                }}
+              >
+                <CalendarDays size={15} /> Calendar PDF
+              </button>
+              <button
+                onClick={(event) => {
+                  closeExportMenu(event);
+                  state.exportSchedulePdf();
+                }}
+              >
+                <List size={15} /> Schedule PDF
+              </button>
+              <Link href="/admin/conflicts" onClick={closeExportMenu}>
+                <CalendarDays size={15} /> Conflicts
+              </Link>
+            </div>
+          </details>
         </div>
       </header>
 

@@ -6,7 +6,7 @@ import type { DatesSetArg, EventChangeArg, EventInput } from '@fullcalendar/core
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin, { DateClickArg } from '@fullcalendar/interaction';
-import { MapPin } from 'lucide-react';
+import { AlertTriangle, MapPin } from 'lucide-react';
 import type { LessonRow } from '../../../providers/AppDataProvider';
 import { mapsUrl, parseSelectedRange } from './calendarUtils';
 import { teacherInitials } from './teacherInitials';
@@ -54,64 +54,71 @@ function CalendarView({
   }, [loading]);
 
   const eventContent = useCallback(
-    (arg: { event: { extendedProps: LessonRow }; view: { type: string } }) => {
+    (arg: {
+      event: { extendedProps: LessonRow & { hasConflict?: boolean } };
+      view: { type: string };
+    }) => {
       const lesson = arg.event.extendedProps;
       const month = arg.view.type === 'dayGridMonth';
       const initials = teacherInitials(lesson.teacher_name);
       const teacherName = lesson.teacher_name ?? 'Unassigned';
       const lessonLabel = [lesson.class_name, lesson.programme].filter(Boolean).join(' · ');
+      const stateClass = lesson.cancelled ? ' isCancelled' : '';
       return month ? (
         <div
-          className="eventCard compact"
+          className={`eventCard compact${stateClass}`}
           title={`${lesson.school} \u00b7 ${lessonLabel || 'Lesson'} \u00b7 ${teacherName}`}
         >
-          <span>{lesson.start_time.slice(0, 5)}</span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 3, minWidth: 0 }}>
-            <strong
-              style={{
-                flex: 1,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {lesson.school}
-            </strong>
-            <a
-              href={mapsUrl(lesson.school)}
-              target="_blank"
-              rel="noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              style={{ flexShrink: 0, color: 'inherit', opacity: 0.65, display: 'flex' }}
-              aria-label={`Open ${lesson.school} in Google Maps`}
-            >
-              <MapPin size={10} aria-hidden="true" />
-            </a>
-          </span>
-          <small style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-            <span className="teacherBadge" aria-hidden="true">
-              {initials}
+          <span className="eventTime">{lesson.start_time.slice(0, 5)}</span>
+          <span className="eventMain">
+            <span className="eventTitleRow">
+              <strong>{lesson.school}</strong>
+              {lesson.hasConflict && (
+                <AlertTriangle
+                  size={10}
+                  className="eventConflictIcon"
+                  aria-label="Teacher clash"
+                />
+              )}
+              <a
+                href={mapsUrl(lesson.school)}
+                target="_blank"
+                rel="noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="eventMapLink"
+                aria-label={`Open ${lesson.school} in Google Maps`}
+              >
+                <MapPin size={10} aria-hidden="true" />
+              </a>
             </span>
-            {lessonLabel ? `${lessonLabel} · ${teacherName}` : teacherName}
-          </small>
+            <small className="eventMeta">
+              <span className="teacherBadge" aria-hidden="true">
+                {initials}
+              </span>
+              {lessonLabel ? `${lessonLabel} · ${teacherName}` : teacherName}
+            </small>
+          </span>
         </div>
       ) : (
-        <div className="eventCard detailed">
-          <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        <div className={`eventCard detailed${stateClass}`}>
+          <span className="eventTitleRow">
             <strong>{lesson.school}</strong>
+            {lesson.hasConflict && (
+              <AlertTriangle size={12} className="eventConflictIcon" aria-label="Teacher clash" />
+            )}
             <a
               href={mapsUrl(lesson.school)}
               target="_blank"
               rel="noreferrer"
               onClick={(e) => e.stopPropagation()}
-              style={{ color: 'inherit', opacity: 0.65, display: 'flex' }}
+              className="eventMapLink"
               aria-label={`Open ${lesson.school} in Google Maps`}
             >
               <MapPin size={11} aria-hidden="true" />
             </a>
           </span>
-          <span>{lessonLabel || 'Lesson'}</span>
-          <small style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          <span className="eventDetailMeta">{lessonLabel || 'Lesson'}</span>
+          <small className="eventMeta">
             <span className="teacherBadge" aria-hidden="true">
               {initials}
             </span>
