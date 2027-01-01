@@ -8,7 +8,7 @@ import type {
   LessonRow,
 } from '../../../providers/AppDataProvider';
 import type { Draft } from './calendarUtils';
-import { normalizeSchool } from './calendarUtils';
+import { isRecurringSeriesSource, normalizeSchool } from './calendarUtils';
 import { useFocusTrap } from './useFocusTrap';
 import styles from './calendar.module.css';
 
@@ -22,6 +22,8 @@ type Props = {
   onSave: () => void;
   onDelete: () => void;
   onDuplicate: () => void;
+  onSaveSeries: () => void;
+  onDeleteSeries: () => void;
   onClose: () => void;
 };
 
@@ -37,6 +39,8 @@ function LessonEditorDrawer({
   onSave,
   onDelete,
   onDuplicate,
+  onSaveSeries,
+  onDeleteSeries,
   onClose,
 }: Props) {
   const trapRef = useFocusTrap(true);
@@ -95,6 +99,11 @@ function LessonEditorDrawer({
       ) ?? null
     );
   }, [availability, draft.teacher, draft.date]);
+
+  const seriesCount = useMemo(() => {
+    if (!isRecurringSeriesSource(draft.source)) return 0;
+    return lessons.filter((lesson) => lesson.source === draft.source).length;
+  }, [lessons, draft.source]);
 
   return (
     <div className={styles.drawerBackdrop} onMouseDown={onClose}>
@@ -277,6 +286,16 @@ function LessonEditorDrawer({
             <button className={styles.duplicate} onClick={onDuplicate}>
               <Copy size={17} aria-hidden="true" /> Duplicate
             </button>
+          )}
+          {seriesCount > 1 && (
+            <>
+              <button className={styles.duplicate} onClick={onSaveSeries}>
+                Update future
+              </button>
+              <button className={styles.delete} onClick={onDeleteSeries}>
+                Delete series
+              </button>
+            </>
           )}
           {draft.id && (
             <button className={styles.delete} onClick={onDelete}>

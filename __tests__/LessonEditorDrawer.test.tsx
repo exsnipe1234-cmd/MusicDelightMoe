@@ -71,6 +71,8 @@ const defaultProps = {
   onSave: vi.fn(),
   onDelete: vi.fn(),
   onDuplicate: vi.fn(),
+  onSaveSeries: vi.fn(),
+  onDeleteSeries: vi.fn(),
   onClose: vi.fn(),
 };
 
@@ -137,6 +139,21 @@ describe('LessonEditorDrawer', () => {
       />,
     );
     expect(screen.getByText(/Ashley is on leave: Medical appointment/i)).toBeInTheDocument();
+  });
+
+  it('shows series actions for a recurring series', () => {
+    render(
+      <LessonEditorDrawer
+        {...defaultProps}
+        lessons={[
+          lessonFixture({ id: 'other', source: 'recurring-calendar:test' }),
+          lessonFixture({ id: 'other-2', source: 'recurring-calendar:test' }),
+        ]}
+        draft={{ ...editDraft, source: 'recurring-calendar:test' }}
+      />,
+    );
+    expect(screen.getByText('Update future')).toBeInTheDocument();
+    expect(screen.getByText('Delete series')).toBeInTheDocument();
   });
 
   it('renders teacher options in select', () => {

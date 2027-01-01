@@ -287,6 +287,8 @@ export default function CalendarPage() {
           onSave={() => void state.save()}
           onDelete={() => void state.remove()}
           onDuplicate={state.duplicateLesson}
+          onSaveSeries={() => void state.updateLessonSeries(state.draft)}
+          onDeleteSeries={() => void state.deleteLessonSeries(state.draft.source ?? '')}
           onClose={() => state.setDrawer(false)}
         />
       )}

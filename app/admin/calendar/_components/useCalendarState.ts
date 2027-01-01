@@ -29,6 +29,7 @@ import {
   resolveLessonTimes,
   weeksSpanned,
   createRecurringSeriesSource,
+  isRecurringSeriesSource,
 } from './calendarUtils';
 
 const MAX_UNDO = 20;
@@ -823,6 +824,93 @@ export function useCalendarState() {
     [pushUndo, removeCachedLesson, showError, showInfo, supabase, upsertCachedLesson],
   );
 
+  /** Delete every lesson that belongs to the same recurring series. */
+  const deleteLessonSeries = useCallback(
+    async (source: string): Promise<boolean> => {
+      if (!isRecurringSeriesSource(source)) return false;
+      const targets = lessons.filter((lesson) => lesson.source === source);
+      if (!targets.length) return false;
+      if (!window.confirm(`Delete all ${targets.length} lessons in this recurring series?`)) {
+        return false;
+      }
+
+      setLessons((current) => current.filter((lesson) => lesson.source !== source));
+      targets.forEach((lesson) => removeCachedLesson(lesson.id));
+
+      const { error } = await supabase.from('lessons').delete().eq('source', source);
+      if (error) {
+        setLessons((current) =>
+          [
+            ...current,
+            ...targets.filter((lesson) => !current.some((item) => item.id === lesson.id)),
+          ].sort(
+            (a, b) =>
+              a.lesson_date.localeCompare(b.lesson_date) ||
+              a.start_time.localeCompare(b.start_time),
+          ),
+        );
+        targets.forEach(upsertCachedLesson);
+        showError(`Could not delete series: ${error.message}`, async () => {
+          await deleteLessonSeries(source);
+        });
+        return false;
+      }
+
+      pushUndo({
+        label: 'deleted series',
+        mode: 'delete',
+        before: targets,
+        after: [],
+        timestamp: Date.now(),
+      });
+      showInfo(`${targets.length} series lessons deleted.`);
+      return true;
+    },
+    [lessons, pushUndo, removeCachedLesson, showError, showInfo, supabase, upsertCachedLesson],
+  );
+
+  /** Apply the editor fields to this lesson and every later lesson in the series. */
+  const updateLessonSeries = useCallback(
+    async (target: Draft): Promise<boolean> => {
+      if (!isRecurringSeriesSource(target.source)) return false;
+      if (!target.school.trim() || !target.className.trim()) {
+        showError('Choose a school and class before updating the series.');
+        return false;
+      }
+      if (!isTime(target.startTime) || !isTime(target.endTime) || target.endTime <= target.startTime) {
+        showError('Enter a valid time range — the end must be after the start.');
+        return false;
+      }
+      const targets = lessons.filter(
+        (lesson) => lesson.source === target.source && lesson.lesson_date >= target.date,
+      );
+      if (!targets.length) {
+        showError('No series lessons found from this date onward.');
+        return false;
+      }
+      if (!window.confirm(`Update ${targets.length} series lessons from ${target.date} onward?`)) {
+        return false;
+      }
+
+      const ok = await updateLessons(
+        targets,
+        {
+          school: target.school.trim(),
+          class_name: target.className.trim(),
+          start_time: target.startTime,
+          end_time: target.endTime,
+          teacher_name: target.teacher || null,
+          unavailable: target.unavailable,
+          cancelled: target.cancelled,
+        },
+        'updated in series',
+      );
+      if (ok) setDrawer(false);
+      return ok;
+    },
+    [lessons, showError, updateLessons],
+  );
+
   const bulkUpdate = async (changes: Partial<LessonRow>, label: string) => {
     const targets = selectedLessons;
     if (!targets.length) return;
@@ -1441,6 +1529,8 @@ export function useCalendarState() {
     selectVisible,
     updateLesson,
     deleteLesson,
+    deleteLessonSeries,
+    updateLessonSeries,
     bulkUpdate,
     bulkMove,
     bulkSetTimes,
