@@ -977,6 +977,40 @@ body.light-mode .conflictShell .range span,
 body.light-mode .conflictShell .choice select {
   color: #64748b !important;
 }
+body.light-mode .conflictShell .headerActions button {
+  background: #fff !important;
+  color: #334155 !important;
+  border-color: #dbe2ee !important;
+}
+body.light-mode .conflictShell .headerActions button:hover:not(:disabled) {
+  background: #f1f4fb !important;
+  color: #172033 !important;
+}
+body.light-mode .conflictShell .headerActions button:disabled {
+  opacity: 0.5;
+}
+body.light-mode .conflictShell .headerActions button:last-child {
+  background: #6653de !important;
+  border-color: #6653de !important;
+  color: #fff !important;
+}
+body.light-mode .conflictShell .headerActions button:last-child:hover:not(:disabled) {
+  background: #5744cc !important;
+  color: #fff !important;
+}
+body.light-mode .conflictShell .clear {
+  background: #fff !important;
+  border-color: #dbe2ee !important;
+}
+body.light-mode .conflictShell .clear svg {
+  color: #16a34a !important;
+}
+body.light-mode .conflictShell .clear h2 {
+  color: #172033 !important;
+}
+body.light-mode .conflictShell .clear p {
+  color: #64748b !important;
+}
 body.light-mode .requestShell .toolbar button,
 body.light-mode .requestShell .statusMessage,
 body.light-mode .requestShell .requestList .emptyState {
