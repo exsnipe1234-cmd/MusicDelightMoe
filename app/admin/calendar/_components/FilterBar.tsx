@@ -14,9 +14,6 @@ type Props = {
   onSchoolFilterChange: (value: string) => void;
   teachers: TeacherRow[];
   schools: string[];
-  programmes: string[];
-  programmeFilter: string;
-  onProgrammeFilterChange: (value: string) => void;
   visibleCount: number;
   onClear: () => void;
   searchInputRef?: React.Ref<HTMLInputElement>;
@@ -31,9 +28,6 @@ function FilterBar({
   onSchoolFilterChange,
   teachers,
   schools,
-  programmes,
-  programmeFilter,
-  onProgrammeFilterChange,
   visibleCount,
   onClear,
   searchInputRef,
@@ -76,25 +70,6 @@ function FilterBar({
         Clear
       </button>
       <span aria-live="polite">{visibleCount} lessons</span>
-      <div className={styles.programmeFilters} role="group" aria-label="Filter by programme">
-        <button
-          className={programmeFilter === 'all' ? styles.programmeChipActive : styles.programmeChip}
-          onClick={() => onProgrammeFilterChange('all')}
-        >
-          All programmes
-        </button>
-        {programmes.map((programme) => (
-          <button
-            key={programme}
-            className={
-              programmeFilter === programme ? styles.programmeChipActive : styles.programmeChip
-            }
-            onClick={() => onProgrammeFilterChange(programme)}
-          >
-            {programme}
-          </button>
-        ))}
-      </div>
     </section>
   );
 }

@@ -8,7 +8,7 @@ import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin, { DateClickArg } from '@fullcalendar/interaction';
 import { MapPin } from 'lucide-react';
 import type { LessonRow } from '../../../providers/AppDataProvider';
-import { mapsUrl, parseSelectedRange, rgba } from './calendarUtils';
+import { mapsUrl, parseSelectedRange } from './calendarUtils';
 import { teacherInitials } from './teacherInitials';
 import styles from './calendar.module.css';
 
@@ -22,7 +22,6 @@ type Props = {
   mobileCalendar: boolean;
   nativeCalendar: boolean;
   dayMaxEvents: number;
-  monthStyle: 'compact' | 'detailed';
   onDatesSet: (arg: DatesSetArg) => void;
   onDateClick: (date: string) => void;
   onEventClick: (lesson: LessonRow) => void;
@@ -40,7 +39,6 @@ function CalendarView({
   mobileCalendar,
   nativeCalendar,
   dayMaxEvents,
-  monthStyle,
   onDatesSet,
   onDateClick,
   onEventClick,
@@ -62,21 +60,11 @@ function CalendarView({
       const initials = teacherInitials(lesson.teacher_name);
       const teacherName = lesson.teacher_name ?? 'Unassigned';
       const lessonLabel = [lesson.class_name, lesson.programme].filter(Boolean).join(' · ');
-      const shortLabel = lesson.class_name || lesson.programme || '';
-      const title = `${lesson.school} \u00b7 ${lessonLabel || 'Lesson'} \u00b7 ${teacherName}`;
-      return month ? monthStyle === 'compact' ? (
-        <div className="eventCard compact" title={title}>
-          <span className="eventTime">{lesson.start_time.slice(0, 5)}</span>
-          <span className="eventCompactMain">
-            <strong>{lesson.school}</strong>
-            {shortLabel && <span className="eventCompactClass">{shortLabel}</span>}
-          </span>
-          <span className="teacherBadge" aria-hidden="true">
-            {initials}
-          </span>
-        </div>
-      ) : (
-        <div className="eventCard compact" title={title}>
+      return month ? (
+        <div
+          className="eventCard compact"
+          title={`${lesson.school} \u00b7 ${lessonLabel || 'Lesson'} \u00b7 ${teacherName}`}
+        >
           <span>{lesson.start_time.slice(0, 5)}</span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 3, minWidth: 0 }}>
             <strong
@@ -132,24 +120,14 @@ function CalendarView({
         </div>
       );
     },
-    [monthStyle],
+    [],
   );
 
   const eventDidMount = useCallback(
-    (info: {
-      event: { extendedProps: Record<string, unknown> };
-      el: HTMLElement;
-      view: { type: string };
-    }) => {
+    (info: { event: { extendedProps: Record<string, unknown> }; el: HTMLElement }) => {
       const color = info.event.extendedProps.teacherColour as string | undefined;
       if (color) {
-        if (info.view.type === 'dayGridMonth') {
-          info.el.style.setProperty('background-color', rgba(color, 0.2), 'important');
-          info.el.style.setProperty('border-color', 'transparent', 'important');
-          info.el.style.setProperty('border-left', `4px solid ${color}`, 'important');
-        } else {
-          info.el.style.setProperty('background-color', color, 'important');
-        }
+        info.el.style.setProperty('background-color', color, 'important');
         info.el.style.setProperty('color', '#111827', 'important');
       }
       // 7b: Right-click context menu. Keep a reference so it can be removed

@@ -124,35 +124,11 @@
 }
 
 .fc .eventCard.compact {
-  grid-template-columns: 34px minmax(0, 1fr) auto !important;
+  grid-template-columns: 34px minmax(0, 1fr) !important;
   align-items: center !important;
   line-height: 1.25 !important;
   padding: 1px 4px !important;
   overflow: hidden !important;
-}
-
-.fc .eventCard.compact .eventCompactMain {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.fc .eventCard.compact .eventCompactMain strong {
-  flex: 1;
-  min-width: 0;
-}
-
-.fc .eventCard.compact .eventCompactClass {
-  flex-shrink: 0;
-  max-width: 45%;
-  overflow: hidden;
-  opacity: 0.75;
-  font-size: 9px;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .fc .eventCard.compact strong {
