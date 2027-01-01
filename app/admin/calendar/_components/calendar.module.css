@@ -1182,3 +1182,75 @@
   font-style: italic;
   margin-top: 2px;
 }
+
+/* ── Mobile agenda ── */
+.mobileAgenda {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+  padding: 14px;
+  border: 1px solid var(--cal-border-card);
+  border-radius: 14px;
+  background: var(--cal-bg-drawer);
+}
+
+.mobileAgenda header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mobileAgenda header p {
+  margin: 0 0 2px;
+  color: var(--cal-text-muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.mobileAgenda header h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.mobileAgendaDay {
+  display: grid;
+  gap: 6px;
+}
+
+.mobileAgendaDay > strong {
+  color: var(--cal-text-muted);
+  font-size: 11px;
+}
+
+.mobileAgendaDay button {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--cal-border-input);
+  border-left: 3px solid var(--cal-accent, #6653de);
+  border-radius: 9px;
+  background: var(--cal-bg-input);
+  color: var(--cal-text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mobileAgendaDay span {
+  color: var(--cal-text-muted);
+  font-size: 11px;
+}
+
+.mobileAgendaDay b {
+  font-size: 12px;
+}
+
+.mobileAgendaDay small {
+  color: var(--cal-text-muted);
+  font-size: 11px;
+}
+
+.mobileAgendaEmpty {
+  color: var(--cal-text-muted);
+  font-size: 12px;
+}

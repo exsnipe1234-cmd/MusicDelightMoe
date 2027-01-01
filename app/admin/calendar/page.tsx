@@ -25,6 +25,7 @@ import WorkloadPanels from './_components/WorkloadPanels';
 import UndoBanner from './_components/UndoBanner';
 import UndoHistoryPanel from './_components/UndoHistoryPanel';
 import ContextMenu from './_components/ContextMenu';
+import MobileAgenda from './_components/MobileAgenda';
 import { key } from './_components/calendarUtils';
 import styles from './_components/calendar.module.css';
 
@@ -261,6 +262,15 @@ export default function CalendarPage() {
         onMove={state.move}
         onSelectRange={handleSelectRange}
       />
+
+      {(state.mobileCalendar || state.nativeCalendar) && (
+        <MobileAgenda
+          lessons={state.visible}
+          today={key(new Date())}
+          colour={state.colour}
+          onOpenLesson={state.openLesson}
+        />
+      )}
 
       {state.day && (
         <DayPanel
