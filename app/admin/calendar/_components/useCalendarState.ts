@@ -75,6 +75,8 @@ export function useCalendarState() {
   const [message, setMessage] = useState('Loading calendar\u2026');
   const [messageType, setMessageType] = useState<'info' | 'error'>('info');
   const [range, setRange] = useState<Range>(currentMonthRange);
+  // Latest view range, updated before React commits so stale loads can be ignored.
+  const rangeRef = useRef(range);
   const [filter, setFilter] = useState('all');
   const [schoolFilter, setSchoolFilter] = useState('all');
   const [search, setSearch] = useState('');
@@ -165,10 +167,14 @@ export function useCalendarState() {
   const loadRange = useCallback(
     async (next: Range, force = false, background = false) => {
       const id = ++requestId.current;
+      const requestedStart = next.start;
+      const requestedEnd = next.end;
+      const isStillCurrent = () =>
+        rangeRef.current.start === requestedStart && rangeRef.current.end === requestedEnd;
       if (!background) setLoading(true);
       try {
         const rows: LessonRow[] = await withRetry(() => getLessons(next, force));
-        if (id !== requestId.current) return;
+        if (id !== requestId.current || !isStillCurrent()) return;
         setLessons(rows);
         // Drop selections that no longer exist in the loaded range.
         setSelectedIds((current) => {
@@ -178,13 +184,13 @@ export function useCalendarState() {
         });
         if (!background) showInfo(`${rows.length} lessons loaded for this view.`);
       } catch (error) {
-        if (id !== requestId.current) return;
+        if (id !== requestId.current || !isStillCurrent()) return;
         showError(
           `Could not load calendar: ${error instanceof Error ? error.message : 'Unknown error'}`,
           () => loadRange(next, true),
         );
       } finally {
-        if (id === requestId.current && !background) setLoading(false);
+        if (id === requestId.current && !background && isStillCurrent()) setLoading(false);
       }
     },
     [getLessons, showError, showInfo],
@@ -195,10 +201,7 @@ export function useCalendarState() {
   }, [range, loadRange]);
 
   // ── Real-time sync ──
-  // Keep the current range in a ref so the channel is created once instead of
-  // tearing down and reconnecting every time the user changes the view.
-  const rangeRef = useRef(range);
-
+  // The channel is created once and reuses the latest range from rangeRef.
   useEffect(() => {
     const channel = supabase
       .channel('admin-calendar-live')
