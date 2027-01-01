@@ -76,6 +76,30 @@ function ContextMenu({
     return () => window.clearTimeout(timer);
   }, [state]);
 
+  const handleMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const buttons = Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('button') ?? [],
+    );
+    if (!buttons.length) return;
+    const currentIndex = buttons.indexOf(document.activeElement as HTMLButtonElement);
+
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (currentIndex === -1) {
+        buttons[event.key === 'ArrowDown' ? 0 : buttons.length - 1].focus();
+        return;
+      }
+      const offset = event.key === 'ArrowDown' ? 1 : -1;
+      buttons[(currentIndex + offset + buttons.length) % buttons.length].focus();
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      buttons[0].focus();
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      buttons[buttons.length - 1].focus();
+    }
+  };
+
   if (!state) return null;
 
   const menu = (
@@ -84,6 +108,7 @@ function ContextMenu({
       className={styles.contextMenu}
       style={{ left: pos.x, top: pos.y }}
       role="menu"
+      onKeyDown={handleMenuKeyDown}
     >
       <div className={styles.contextMenuHeader}>
         <strong>{state.lesson.school}</strong>
