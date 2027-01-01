@@ -1011,6 +1011,15 @@ body.light-mode .conflictShell .clear h2 {
 body.light-mode .conflictShell .clear p {
   color: #64748b !important;
 }
+body.light-mode .smartDashboard .skeletonStat,
+body.light-mode .smartDashboard .skeletonAlert {
+  background: #fff !important;
+  border-color: #dbe2ee !important;
+}
+body.light-mode .smartDashboard .skeletonIcon,
+body.light-mode .smartDashboard .skeletonLine {
+  background: rgba(100, 116, 139, 0.16) !important;
+}
 body.light-mode .requestShell .toolbar button,
 body.light-mode .requestShell .statusMessage,
 body.light-mode .requestShell .requestList .emptyState {

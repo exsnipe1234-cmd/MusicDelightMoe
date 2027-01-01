@@ -56,6 +56,36 @@ type Summary = {
 
 type ReplacementAlert = Summary['alerts']['replacements'][number];
 
+const SUMMARY_CACHE_KEY = 'music-delight-dashboard-summary';
+const SUMMARY_CACHE_TTL = 10 * 60 * 1000;
+
+/** Render the previous summary immediately while a fresh one loads. */
+function readSummaryCache(): Summary | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(SUMMARY_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { savedAt?: number; data?: Summary };
+    if (!parsed.savedAt || !parsed.data?.counts || !parsed.data?.today) return null;
+    if (Date.now() - parsed.savedAt > SUMMARY_CACHE_TTL) return null;
+    return parsed.data;
+  } catch {
+    return null;
+  }
+}
+
+function writeSummaryCache(summary: Summary) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(
+      SUMMARY_CACHE_KEY,
+      JSON.stringify({ savedAt: Date.now(), data: summary }),
+    );
+  } catch {
+    // Storage can be disabled or full; the live request still succeeded.
+  }
+}
+
 /** The API can return multiple tasks for the same uncovered lesson. */
 function uniqueReplacements(items: ReplacementAlert[]): ReplacementAlert[] {
   const seen = new Set<string>();
@@ -70,18 +100,26 @@ function uniqueReplacements(items: ReplacementAlert[]): ReplacementAlert[] {
 export default memo(SmartDashboard);
 
 function SmartDashboard() {
-  const [data, setData] = useState<Summary | null>(null);
+  const [initialSummary] = useState<Summary | null>(readSummaryCache);
+  const [data, setData] = useState<Summary | null>(initialSummary);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialSummary);
   const requestId = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
+  const timeoutRef = useRef<number | null>(null);
 
   const load = useCallback(async () => {
     const id = ++requestId.current;
     // Cancel an in-flight refresh so an older response cannot overwrite a newer one.
     abortRef.current?.abort();
+    if (timeoutRef.current) window.clearTimeout(timeoutRef.current);
     const controller = new AbortController();
     abortRef.current = controller;
+    let timedOut = false;
+    timeoutRef.current = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 12_000);
     setLoading(true);
     setError('');
     try {
@@ -93,18 +131,33 @@ function SmartDashboard() {
       if (id !== requestId.current) return;
       if (!response.ok) throw new Error(body.error || 'Could not load AI dashboard.');
       setData(body);
+      writeSummaryCache(body as Summary);
     } catch (err) {
-      if (id !== requestId.current || (err as Error)?.name === 'AbortError') return;
+      if (id !== requestId.current) return;
+      if ((err as Error)?.name === 'AbortError' && !timedOut) return;
       // Keep the last successful summary visible; only surface the refresh error.
-      setError(err instanceof Error ? err.message : 'Could not load dashboard.');
+      setError(
+        timedOut
+          ? 'The dashboard took too long to load. Try Refresh.'
+          : err instanceof Error
+            ? err.message
+            : 'Could not load dashboard.',
+      );
     } finally {
+      if (timeoutRef.current) {
+        window.clearTimeout(timeoutRef.current);
+        timeoutRef.current = null;
+      }
       if (id === requestId.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void load();
-    return () => abortRef.current?.abort();
+    return () => {
+      if (timeoutRef.current) window.clearTimeout(timeoutRef.current);
+      abortRef.current?.abort();
+    };
   }, [load]);
 
   // Keep the overview fresh when the admin returns to the tab and at a slow

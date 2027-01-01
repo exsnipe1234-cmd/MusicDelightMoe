@@ -25,6 +25,19 @@ const jsonResponse = (body: unknown) => ({ ok: true, json: async () => body });
 describe('SmartDashboard', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    sessionStorage.clear();
+  });
+
+  it('renders a cached summary immediately while refreshing', () => {
+    sessionStorage.setItem(
+      'music-delight-dashboard-summary',
+      JSON.stringify({ savedAt: Date.now(), data: summary }),
+    );
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    render(<SmartDashboard />);
+
+    expect(screen.getByText('Lessons today')).toBeInTheDocument();
+    expect(screen.getByText('4')).toBeInTheDocument();
   });
 
   it('keeps the last successful summary when a refresh fails', async () => {
