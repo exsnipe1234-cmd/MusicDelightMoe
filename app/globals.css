@@ -285,6 +285,17 @@ body {
   max-width: 100%;
   overflow: visible;
 }
+body.calendar-focus .adminSidebar {
+  display: none !important;
+}
+body.calendar-focus .adminPageContent {
+  margin-left: 0 !important;
+  padding-bottom: 24px;
+}
+body.calendar-focus .adminPageContent > main {
+  max-width: none !important;
+  padding: 12px 18px !important;
+}
 .adminPageContent .shell,
 .adminPageContent .manageShell {
   min-height: calc(100vh - 1px);

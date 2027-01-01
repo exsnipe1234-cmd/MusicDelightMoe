@@ -7,10 +7,12 @@ import {
   Download,
   LayoutGrid,
   List,
+  Maximize2,
+  Minimize2,
   Plus,
   WifiOff,
 } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useCalendarState } from './_components/useCalendarState';
 import type { LessonRow } from '../../providers/AppDataProvider';
 import SmartDashboard from '../components/SmartDashboard';
@@ -38,6 +40,40 @@ export default function CalendarPage() {
     y: number;
     lesson: LessonRow;
   } | null>(null);
+  const [focusMode, setFocusMode] = useState(false);
+
+  useEffect(() => {
+    document.body.classList.toggle('calendar-focus', focusMode);
+    return () => document.body.classList.remove('calendar-focus');
+  }, [focusMode]);
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      if (!document.fullscreenElement) setFocusMode(false);
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, []);
+
+  const toggleFocus = useCallback(async () => {
+    if (focusMode) {
+      setFocusMode(false);
+      if (document.fullscreenElement) {
+        try {
+          await document.exitFullscreen();
+        } catch {
+          // The layout still exits focus mode even if the browser refuses.
+        }
+      }
+    } else {
+      setFocusMode(true);
+      try {
+        await document.documentElement.requestFullscreen?.();
+      } catch {
+        // Fullscreen is optional; hiding the panels is the main benefit.
+      }
+    }
+  }, [focusMode]);
 
   const handleContextMenu = useCallback((lesson: LessonRow, x: number, y: number) => {
     setContextMenu({ x, y, lesson });
@@ -46,9 +82,10 @@ export default function CalendarPage() {
   // 7a: Drag-to-create handler
   const handleSelectRange = useCallback(
     (date: string, startTime: string, endTime: string) => {
-      state.addLesson(date, startTime, endTime);
+      // Open Quick Add pre-filled instead of the full editor for fast entry.
+      state.openQuickAddForRange(date, startTime, endTime);
     },
-    [state.addLesson],
+    [state.openQuickAddForRange],
   );
 
   // 7b: Context menu actions
@@ -70,7 +107,7 @@ export default function CalendarPage() {
 
   return (
     <main className={styles.editorShell}>
-      <SmartDashboard />
+      {!focusMode && <SmartDashboard />}
       <datalist id="calendar-school-options">
         {state.schools.map((school) => (
           <option key={school} value={school} />
@@ -127,6 +164,10 @@ export default function CalendarPage() {
           <button className={styles.quickAddButton} onClick={state.openQuickAdd}>
             <Plus size={17} /> Quick add
           </button>
+          <button className={styles.exportButton} onClick={() => void toggleFocus()}>
+            {focusMode ? <Minimize2 size={17} /> : <Maximize2 size={17} />}{' '}
+            {focusMode ? 'Exit focus' : 'Focus'}
+          </button>
           <button
             className={styles.exportButton}
             onClick={() => {
@@ -180,6 +221,7 @@ export default function CalendarPage() {
         />
       )}
 
+      {!focusMode && (
       <FilterBar
         search={state.search}
         onSearchChange={state.setSearch}
@@ -197,6 +239,7 @@ export default function CalendarPage() {
         }}
         searchInputRef={state.searchInputRef}
       />
+      )}
 
       <BulkToolbar
         selectedCount={state.selectedLessons.length}
@@ -231,6 +274,7 @@ export default function CalendarPage() {
         onDelete={() => void state.bulkDelete()}
       />
 
+      {!focusMode && (
       <WorkloadPanels
         teacherWorkload={state.workload}
         schoolWorkload={state.schoolWorkload}
@@ -247,6 +291,7 @@ export default function CalendarPage() {
         schoolWorkloadCollapsed={state.schoolWorkloadCollapsed}
         onToggleSchoolWorkload={() => state.setSchoolWorkloadCollapsed((v) => !v)}
       />
+      )}
 
       <CalendarView
         calendarRef={state.calendarRef}

@@ -1168,6 +1168,25 @@ export function useCalendarState() {
     setQuickAdd(true);
   };
 
+  /** Open Quick Add pre-filled from a dragged/clicked empty time slot. */
+  const openQuickAddForRange = (date: string, startTime: string, endTime: string) => {
+    const teacher =
+      filter !== 'all' && filter !== 'unassigned' && filter !== 'cancelled' ? filter : '';
+    const times = resolveLessonTimes(lessons, date, startTime, endTime);
+    setQuickRows([
+      {
+        id: Date.now(),
+        date,
+        startTime: times.startTime,
+        endTime: times.endTime,
+        school: '',
+        className: '',
+        teacher,
+      },
+    ]);
+    setQuickAdd(true);
+  };
+
   const copyDayLessons = () => {
     if (!day || !dayLessons.length) return;
     setQuickRows(
@@ -1544,6 +1563,7 @@ export function useCalendarState() {
     dismissAllUndo,
     saveRecurring,
     openQuickAdd,
+    openQuickAddForRange,
     copyDayLessons,
     copyDayToDates,
     addCopyDate,
