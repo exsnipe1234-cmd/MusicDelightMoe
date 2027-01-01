@@ -48,7 +48,7 @@ export function buildCalendarPdfBody(
       `<section class="day"><div class="date"><strong>${cursor.getDate()}</strong><span>${cursor.toLocaleDateString('en-SG', { weekday: 'short' })}</span></div>${items
         .map((lesson) => {
           const c = teacherColour(lesson.teacher_name);
-          return `<div class="lesson" style="border-left-color:${escapeHtml(c)};background:${escapeHtml(rgba(c, 0.13))}"><b>${escapeHtml(lesson.start_time.slice(0, 5))}\u2013${escapeHtml(lesson.end_time.slice(0, 5))}</b><span>${escapeHtml(lesson.school)}</span><small>${escapeHtml(lesson.class_name)} - ${escapeHtml(lesson.teacher_name ?? 'Unassigned')}</small></div>`;
+          return `<div class="lesson" style="border-left-color:${escapeHtml(c)};background:${escapeHtml(rgba(c, 0.13))}"><b>${escapeHtml(lesson.start_time.slice(0, 5))}\u2013${escapeHtml(lesson.end_time.slice(0, 5))}</b><span>${escapeHtml(lesson.school)}</span><small>${escapeHtml([lesson.class_name, lesson.programme].filter(Boolean).join(' · '))} - ${escapeHtml(lesson.teacher_name ?? 'Unassigned')}</small></div>`;
         })
         .join('')}</section>`,
     );
@@ -76,7 +76,7 @@ export function buildSchedulePdfBody(
         )
         .map(
           (lesson) =>
-            `<tr><td>${escapeHtml(pretty(lesson.lesson_date))}</td><td>${escapeHtml(lesson.start_time.slice(0, 5))}\u2013${escapeHtml(lesson.end_time.slice(0, 5))}</td><td>${escapeHtml(lesson.school)}</td><td>${escapeHtml(lesson.class_name)}</td></tr>`,
+            `<tr><td>${escapeHtml(pretty(lesson.lesson_date))}</td><td>${escapeHtml(lesson.start_time.slice(0, 5))}\u2013${escapeHtml(lesson.end_time.slice(0, 5))}</td><td>${escapeHtml(lesson.school)}</td><td>${escapeHtml([lesson.class_name, lesson.programme].filter(Boolean).join(' · '))}</td></tr>`,
         )
         .join('');
       return `<section class="teacher"><h2 style="border-left-color:${escapeHtml(c)}">${escapeHtml(name)} <small>${rows.length} lesson${rows.length === 1 ? '' : 's'}</small></h2><table><thead><tr><th>Date</th><th>Time</th><th>School</th><th>Class / Programme</th></tr></thead><tbody>${list}</tbody></table></section>`;

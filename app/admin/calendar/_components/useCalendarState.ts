@@ -346,6 +346,18 @@ export function useCalendarState() {
     return [...labels.values()].sort((a, b) => a.localeCompare(b));
   }, [lessons]);
 
+  const programmes = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          lessons
+            .map((lesson) => lesson.programme?.trim())
+            .filter((programme): programme is string => Boolean(programme)),
+        ),
+      ).sort((a, b) => a.localeCompare(b)),
+    [lessons],
+  );
+
   const classesForSchool = useCallback(
     (school: string) => {
       const nKey = normalizeSchool(school);
@@ -395,7 +407,7 @@ export function useCalendarState() {
         (schoolFilter === 'all' ||
           normalizeSchool(lesson.school) === normalizeSchool(schoolFilter)) &&
         (!query ||
-          `${lesson.school} ${lesson.class_name} ${lesson.teacher_name ?? 'unassigned'}`
+          `${lesson.school} ${lesson.class_name} ${lesson.programme ?? ''} ${lesson.teacher_name ?? 'unassigned'}`
             .toLowerCase()
             .includes(query)),
     );
@@ -509,6 +521,7 @@ export function useCalendarState() {
       date: lesson.lesson_date,
       school: lesson.school,
       className: lesson.class_name,
+      programme: lesson.programme ?? '',
       startTime: lesson.start_time.slice(0, 5),
       endTime: lesson.end_time.slice(0, 5),
       teacher: lesson.teacher_name ?? '',
@@ -614,8 +627,8 @@ export function useCalendarState() {
   };
 
   const save = async () => {
-    if (!draft.school.trim() || !draft.className.trim()) {
-      showError('Choose a school and class before saving.');
+    if (!draft.school.trim() || (!draft.className.trim() && !draft.programme.trim())) {
+      showError('Choose a school and either a class or a programme before saving.');
       return;
     }
     if (!draft.date) {
@@ -632,6 +645,7 @@ export function useCalendarState() {
       lesson_date: draft.date,
       school: draft.school.trim(),
       class_name: draft.className.trim(),
+      programme: draft.programme.trim() || null,
       start_time: draft.startTime,
       end_time: draft.endTime,
       teacher_name: draft.teacher || null,
@@ -646,6 +660,7 @@ export function useCalendarState() {
       lesson_date: payload.lesson_date,
       school: payload.school,
       class_name: payload.class_name,
+      programme: payload.programme,
       start_time: payload.start_time,
       end_time: payload.end_time,
       teacher_name: payload.teacher_name,
@@ -901,6 +916,7 @@ export function useCalendarState() {
         {
           school: target.school.trim(),
           class_name: target.className.trim(),
+          programme: target.programme.trim() || null,
           start_time: target.startTime,
           end_time: target.endTime,
           teacher_name: target.teacher || null,
@@ -987,6 +1003,7 @@ export function useCalendarState() {
                 lesson_date: lesson.lesson_date,
                 school: lesson.school,
                 class_name: lesson.class_name,
+                programme: lesson.programme ?? null,
                 start_time: lesson.start_time,
                 end_time: lesson.end_time,
                 teacher_name: lesson.teacher_name,
@@ -1070,7 +1087,7 @@ export function useCalendarState() {
   const saveRecurring = async () => {
     if (
       !recurringDraft.school.trim() ||
-      !recurringDraft.className.trim() ||
+      (!recurringDraft.className.trim() && !recurringDraft.programme.trim()) ||
       !recurringDraft.weekdays.length ||
       recurringDraft.endDate < recurringDraft.startDate
     ) {
@@ -1091,6 +1108,7 @@ export function useCalendarState() {
       lesson_date: string;
       school: string;
       class_name: string;
+      programme: string | null;
       start_time: string;
       end_time: string;
       teacher_name: string | null;
@@ -1107,6 +1125,7 @@ export function useCalendarState() {
           lesson_date: key(cursor),
           school: recurringDraft.school.trim(),
           class_name: recurringDraft.className.trim(),
+          programme: recurringDraft.programme.trim() || null,
           start_time: recurringDraft.startTime,
           end_time: recurringDraft.endTime,
           teacher_name: recurringDraft.teacher || null,
@@ -1181,6 +1200,7 @@ export function useCalendarState() {
         endTime: times.endTime,
         school: '',
         className: '',
+        programme: '',
         teacher,
       },
     ]);
@@ -1197,6 +1217,7 @@ export function useCalendarState() {
         endTime: lesson.end_time.slice(0, 5),
         school: lesson.school,
         className: lesson.class_name,
+        programme: lesson.programme ?? '',
         teacher: lesson.teacher_name ?? '',
       })),
     );
@@ -1223,6 +1244,7 @@ export function useCalendarState() {
         lesson_date: date,
         school: lesson.school,
         class_name: lesson.class_name,
+        programme: lesson.programme ?? null,
         start_time: lesson.start_time,
         end_time: lesson.end_time,
         teacher_name: lesson.teacher_name,
@@ -1325,8 +1347,12 @@ export function useCalendarState() {
 
   const saveQuickRows = async () => {
     if (!quickRows.length) return;
-    if (quickRows.some((row) => !row.school.trim() || !row.className.trim())) {
-      showError('Complete the school and class for every lesson before saving.');
+    if (
+      quickRows.some(
+        (row) => !row.school.trim() || (!row.className.trim() && !row.programme.trim()),
+      )
+    ) {
+      showError('Complete the school and either a class or programme for every lesson.');
       return;
     }
     if (
@@ -1341,6 +1367,7 @@ export function useCalendarState() {
       lesson_date: row.date,
       school: row.school.trim(),
       class_name: row.className.trim(),
+      programme: row.programme.trim() || null,
       start_time: row.startTime,
       end_time: row.endTime,
       teacher_name: row.teacher || null,
@@ -1505,6 +1532,7 @@ export function useCalendarState() {
 
     // Derived
     schools,
+    programmes,
     classesForSchool,
     schoolHistory,
     colour,

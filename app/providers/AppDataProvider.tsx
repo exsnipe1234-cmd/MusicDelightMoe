@@ -20,6 +20,7 @@ export type LessonRow = {
   lesson_date: string;
   school: string;
   class_name: string;
+  programme?: string | null;
   start_time: string;
   end_time: string;
   teacher_name: string | null;
@@ -95,7 +96,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         const { data, error } = await supabase
           .from('lessons')
           .select(
-            'id,lesson_date,school,class_name,start_time,end_time,teacher_name,unavailable,cancelled,source',
+            'id,lesson_date,school,class_name,programme,start_time,end_time,teacher_name,unavailable,cancelled,source',
           )
           .gte('lesson_date', range.start)
           .lt('lesson_date', range.end)

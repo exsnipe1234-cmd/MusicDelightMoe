@@ -57,7 +57,8 @@ function MobileAgenda({ lessons, today, colour, onOpenLesson }: Props) {
                 </span>
                 <b>{lesson.school}</b>
                 <small>
-                  {lesson.class_name} · {lesson.teacher_name ?? 'Unassigned'}
+                  {[lesson.class_name, lesson.programme].filter(Boolean).join(' · ')} ·{' '}
+                  {lesson.teacher_name ?? 'Unassigned'}
                 </small>
               </button>
             ))}

@@ -59,10 +59,11 @@ function CalendarView({
       const month = arg.view.type === 'dayGridMonth';
       const initials = teacherInitials(lesson.teacher_name);
       const teacherName = lesson.teacher_name ?? 'Unassigned';
+      const lessonLabel = [lesson.class_name, lesson.programme].filter(Boolean).join(' · ');
       return month ? (
         <div
           className="eventCard compact"
-          title={`${lesson.school} \u00b7 ${lesson.class_name} \u00b7 ${teacherName}`}
+          title={`${lesson.school} \u00b7 ${lessonLabel || 'Lesson'} \u00b7 ${teacherName}`}
         >
           <span>{lesson.start_time.slice(0, 5)}</span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 3, minWidth: 0 }}>
@@ -109,7 +110,7 @@ function CalendarView({
               <MapPin size={11} aria-hidden="true" />
             </a>
           </span>
-          <span>{lesson.class_name}</span>
+          <span>{lessonLabel || 'Lesson'}</span>
           <small style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <span className="teacherBadge" aria-hidden="true">
               {initials}

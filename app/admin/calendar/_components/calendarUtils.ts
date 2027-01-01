@@ -1,10 +1,19 @@
 import type { LessonRow } from '../../../providers/AppDataProvider';
 
+export const DEFAULT_PROGRAMMES = [
+  'Garageband',
+  'CCA',
+  'Keyboard',
+  'Ukulele',
+  'Soundscape',
+] as const;
+
 export type Draft = {
   id?: string;
   date: string;
   school: string;
   className: string;
+  programme: string;
   startTime: string;
   endTime: string;
   teacher: string;
@@ -26,6 +35,7 @@ export type QuickRow = {
   endTime: string;
   school: string;
   className: string;
+  programme: string;
   teacher: string;
 };
 export type UndoAction = {
@@ -38,6 +48,7 @@ export type UndoAction = {
 export type RecurringDraft = {
   school: string;
   className: string;
+  programme: string;
   startTime: string;
   endTime: string;
   teacher: string;
@@ -63,6 +74,7 @@ export const blankDraft = (
   date,
   school: '',
   className: '',
+  programme: '',
   startTime,
   endTime,
   teacher: '',
@@ -76,11 +88,13 @@ export const blankQuickRow = (date: string, teacher = ''): QuickRow => ({
   endTime: '10:00',
   school: '',
   className: '',
+  programme: '',
   teacher,
 });
 export const blankRecurring = (): RecurringDraft => ({
   school: '',
   className: '',
+  programme: '',
   startTime: '09:00',
   endTime: '10:00',
   teacher: '',

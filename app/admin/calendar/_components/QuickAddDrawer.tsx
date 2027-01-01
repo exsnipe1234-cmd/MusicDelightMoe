@@ -5,6 +5,7 @@ import { Plus, X } from 'lucide-react';
 import type { TeacherRow } from '../../../providers/AppDataProvider';
 import type { QuickRow } from './calendarUtils';
 import { useFocusTrap } from './useFocusTrap';
+import ProgrammeSelect from './ProgrammeSelect';
 import styles from './calendar.module.css';
 
 type Props = {
@@ -16,6 +17,7 @@ type Props = {
   saving: boolean;
   onClose: () => void;
   teachers: TeacherRow[];
+  programmes: string[];
   copySourceCount: number;
   copyDateInput: string;
   onCopyDateInputChange: (value: string) => void;
@@ -35,6 +37,7 @@ function QuickAddDrawer({
   saving,
   onClose,
   teachers,
+  programmes,
   copySourceCount,
   copyDateInput,
   onCopyDateInputChange,
@@ -146,13 +149,13 @@ function QuickAddDrawer({
                   />
                 </label>
                 <label htmlFor={`${id}-class-${row.id}`}>
-                  Class / programme
+                  Class
                   <input
                     id={`${id}-class-${row.id}`}
                     list={`quick-class-options-${row.id}`}
                     value={row.className}
                     onChange={(event) => onUpdateRow(row.id, { className: event.target.value })}
-                    placeholder="e.g. 4IN, Keyboard"
+                    placeholder="e.g. 4IN"
                   />
                   <datalist id={`quick-class-options-${row.id}`}>
                     {teachers.map((t) => (
@@ -160,6 +163,11 @@ function QuickAddDrawer({
                     ))}
                   </datalist>
                 </label>
+                <ProgrammeSelect
+                  value={row.programme}
+                  onChange={(programme) => onUpdateRow(row.id, { programme })}
+                  options={programmes}
+                />
                 <label htmlFor={`${id}-teacher-${row.id}`}>
                   Teacher
                   <select

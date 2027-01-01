@@ -23,6 +23,7 @@ type AffectedLesson = {
   school?: string;
   class_name?: string;
   className?: string;
+  programme?: string | null;
   start_time?: string;
   startTime?: string;
   end_time?: string;
@@ -63,7 +64,8 @@ const lessonStart = (lesson: AffectedLesson) =>
   (lesson.start_time ?? lesson.startTime ?? '').slice(0, 5);
 const lessonEnd = (lesson: AffectedLesson) => (lesson.end_time ?? lesson.endTime ?? '').slice(0, 5);
 const lessonClass = (lesson: AffectedLesson) =>
-  lesson.class_name ?? lesson.className ?? 'MOE programme';
+  [lesson.class_name ?? lesson.className, lesson.programme].filter(Boolean).join(' · ') ||
+  'MOE programme';
 
 export default function AdminRequestsPage() {
   const supabase = useMemo(() => createClient(), []);

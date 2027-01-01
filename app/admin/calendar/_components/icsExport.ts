@@ -60,7 +60,9 @@ export function buildIcs(lessons: LessonRow[], calendarName = 'Music Delight Cal
       `DTSTAMP:${utcStamp(generatedAt)}`,
       `DTSTART;TZID=Asia/Singapore:${localStamp(lesson.lesson_date, start)}`,
       `DTEND;TZID=Asia/Singapore:${localStamp(lesson.lesson_date, end)}`,
-      `SUMMARY:${escapeText(`${lesson.school} — ${lesson.class_name}`)}`,
+      `SUMMARY:${escapeText(
+        `${lesson.school} — ${[lesson.class_name, lesson.programme].filter(Boolean).join(' · ') || 'Lesson'}`,
+      )}`,
       `LOCATION:${escapeText(lesson.school)}`,
       `DESCRIPTION:${escapeText(
         `Teacher: ${lesson.teacher_name ?? 'Unassigned'}${lesson.cancelled ? ' (cancelled)' : ''}`,

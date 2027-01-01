@@ -10,6 +10,7 @@ import type {
 import type { Draft } from './calendarUtils';
 import { isRecurringSeriesSource, normalizeSchool } from './calendarUtils';
 import { useFocusTrap } from './useFocusTrap';
+import ProgrammeSelect from './ProgrammeSelect';
 import styles from './calendar.module.css';
 
 type Props = {
@@ -50,7 +51,8 @@ function LessonEditorDrawer({
 
   const schoolEmpty = !draft.school.trim();
   const classEmpty = !draft.className.trim();
-  const hasError = schoolEmpty || classEmpty;
+  const classMissing = classEmpty && !draft.programme.trim();
+  const hasError = schoolEmpty || classMissing;
 
   // 3c: Quick-fill history for the current school
   const historyEntry = schoolHistory.get(normalizeSchool(draft.school));
@@ -166,7 +168,7 @@ function LessonEditorDrawer({
             )}
           </label>
           <label htmlFor={`${id}-class`}>
-            Class / programme
+            Class
             <input
               id={`${id}-class`}
               list="calendar-class-options"
@@ -174,12 +176,12 @@ function LessonEditorDrawer({
               onChange={(event) =>
                 onDraftChange((current) => ({ ...current, className: event.target.value }))
               }
-              aria-describedby={classEmpty ? classErrorId : undefined}
-              aria-invalid={classEmpty}
+              aria-describedby={classMissing ? classErrorId : undefined}
+              aria-invalid={classMissing}
             />
-            {classEmpty && (
+            {classMissing && (
               <span id={classErrorId} className={styles.fieldError} role="alert">
-                Class is required.
+                Enter a class or choose a programme.
               </span>
             )}
             {/* 3c: Show history hint */}
@@ -190,6 +192,11 @@ function LessonEditorDrawer({
               </span>
             )}
           </label>
+          <ProgrammeSelect
+            value={draft.programme}
+            onChange={(programme) => onDraftChange((current) => ({ ...current, programme }))}
+            options={lessons.map((lesson) => lesson.programme ?? '').filter(Boolean)}
+          />
           <div className={styles.timeRow}>
             <label htmlFor={`${id}-start`}>
               Start

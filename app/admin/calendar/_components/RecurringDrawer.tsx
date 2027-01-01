@@ -5,12 +5,14 @@ import { Loader2, Save, X } from 'lucide-react';
 import type { TeacherRow } from '../../../providers/AppDataProvider';
 import type { RecurringDraft } from './calendarUtils';
 import { useFocusTrap } from './useFocusTrap';
+import ProgrammeSelect from './ProgrammeSelect';
 import styles from './calendar.module.css';
 
 type Props = {
   draft: RecurringDraft;
   onDraftChange: (updater: (current: RecurringDraft) => RecurringDraft) => void;
   teachers: TeacherRow[];
+  programmes: string[];
   onSave: () => void;
   saving: boolean;
   onClose: () => void;
@@ -20,7 +22,15 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export default memo(RecurringDrawer);
 
-function RecurringDrawer({ draft, onDraftChange, teachers, onSave, saving, onClose }: Props) {
+function RecurringDrawer({
+  draft,
+  onDraftChange,
+  teachers,
+  programmes,
+  onSave,
+  saving,
+  onClose,
+}: Props) {
   const trapRef = useFocusTrap(true);
   const id = useId();
 
@@ -56,7 +66,7 @@ function RecurringDrawer({ draft, onDraftChange, teachers, onSave, saving, onClo
             />
           </label>
           <label htmlFor={`${id}-class`}>
-            Class / programme
+            Class
             <input
               id={`${id}-class`}
               list="calendar-class-options"
@@ -66,6 +76,11 @@ function RecurringDrawer({ draft, onDraftChange, teachers, onSave, saving, onClo
               }
             />
           </label>
+          <ProgrammeSelect
+            value={draft.programme}
+            onChange={(programme) => onDraftChange((current) => ({ ...current, programme }))}
+            options={programmes}
+          />
           <div className={styles.timeRow}>
             <label htmlFor={`${id}-start`}>
               Start

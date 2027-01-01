@@ -26,6 +26,9 @@ import {
   parseLocalDate,
 } from './_components/useTeacherPortal';
 
+const lessonLabel = (lesson: { class_name: string; programme?: string | null }) =>
+  [lesson.class_name, lesson.programme].filter(Boolean).join(' · ') || 'Lesson';
+
 export default function TeacherPortal() {
   const router = useRouter();
   const portal = useTeacherPortal();
@@ -124,7 +127,7 @@ export default function TeacherPortal() {
                       <MapPin size={13} />
                     </a>
                   </h3>
-                  <p>{portal.nextLesson.class_name}</p>
+                  <p>{lessonLabel(portal.nextLesson)}</p>
                   <small>
                     <CalendarDays size={14} />{' '}
                     {portal.linkedTeacherNames.length > 1
@@ -247,7 +250,7 @@ export default function TeacherPortal() {
                         <MapPin size={10} />
                       </a>
                     </strong>
-                    <span>{lesson.class_name}</span>
+                    <span>{lessonLabel(lesson)}</span>
                     <small style={{ overflow: 'visible' }}>
                       <MapPin size={13} />{' '}
                       {portal.linkedTeacherNames.length > 1
@@ -397,7 +400,7 @@ export default function TeacherPortal() {
                 </a>
               </strong>
               <small>
-                {lesson.class_name}
+                {lessonLabel(lesson)}
                 {portal.linkedTeacherNames.length > 1
                   ? ` · ${lesson.teacher_name ?? 'Unassigned'}`
                   : ''}
@@ -491,7 +494,7 @@ export default function TeacherPortal() {
                     <CalendarDays size={16} />
                     <div>
                       <strong>{lesson.school}</strong>
-                      <span>{lesson.class_name}</span>
+                      <span>{lessonLabel(lesson)}</span>
                     </div>
                     <p>
                       {new Intl.DateTimeFormat('en-SG', {

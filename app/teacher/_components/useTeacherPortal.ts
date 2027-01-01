@@ -19,6 +19,7 @@ export type LessonRow = {
   lesson_date: string;
   school: string;
   class_name: string;
+  programme?: string | null;
   start_time: string;
   end_time: string;
   teacher_name: string | null;
@@ -39,6 +40,7 @@ export type RequestRow = {
     lesson_date: string;
     school: string;
     class_name: string;
+    programme?: string | null;
     start_time: string;
     end_time: string;
   }>;
@@ -142,7 +144,9 @@ export function useTeacherPortal() {
       const [{ data, error }] = await Promise.all([
         supabase
           .from('lessons')
-          .select('id,lesson_date,school,class_name,start_time,end_time,teacher_name,unavailable')
+          .select(
+            'id,lesson_date,school,class_name,programme,start_time,end_time,teacher_name,unavailable',
+          )
           .in('teacher_name', visibleTeacherNames)
           .eq('cancelled', false)
           .gte('lesson_date', dateKey(rangeStart))
@@ -265,11 +269,12 @@ export function useTeacherPortal() {
     }
     setSubmitting(true);
     const payloadLessons = affectedLessons.map(
-      ({ id, lesson_date, school, class_name, start_time, end_time }) => ({
+      ({ id, lesson_date, school, class_name, programme, start_time, end_time }) => ({
         id,
         lesson_date,
         school,
         class_name,
+        programme,
         start_time,
         end_time,
       }),

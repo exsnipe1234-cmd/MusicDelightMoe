@@ -108,7 +108,7 @@ function DayPanel({
                   onClick={() => onOpenLesson(lesson)}
                   style={{ borderLeftColor: teacherColour(lesson.teacher_name) }}
                   role="listitem"
-                  aria-label={`${lesson.start_time.slice(0, 5)} to ${lesson.end_time.slice(0, 5)}: ${lesson.school}, ${lesson.class_name}, ${teacherName}`}
+                  aria-label={`${lesson.start_time.slice(0, 5)} to ${lesson.end_time.slice(0, 5)}: ${lesson.school}, ${[lesson.class_name, lesson.programme].filter(Boolean).join(', ')}, ${teacherName}`}
                 >
                   <strong>
                     {lesson.start_time.slice(0, 5)}-{lesson.end_time.slice(0, 5)}
@@ -130,7 +130,8 @@ function DayPanel({
                     <span className="teacherBadge" aria-hidden="true">
                       {initials}
                     </span>
-                    {lesson.class_name} · {teacherName}
+                    {[lesson.class_name, lesson.programme].filter(Boolean).join(' · ')} ·{' '}
+                    {teacherName}
                   </small>
                 </button>
               );

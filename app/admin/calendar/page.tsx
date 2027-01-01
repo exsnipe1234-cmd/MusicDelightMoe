@@ -174,6 +174,7 @@ export default function CalendarPage() {
               state.setRecurringDraft({
                 school: '',
                 className: '',
+                programme: '',
                 startTime: '08:00',
                 endTime: '09:00',
                 teacher: '',
@@ -353,6 +354,7 @@ export default function CalendarPage() {
           draft={state.recurringDraft}
           onDraftChange={state.setRecurringDraft}
           teachers={state.teachers}
+          programmes={state.programmes}
           onSave={() => void state.saveRecurring()}
           saving={state.recurringSaving}
           onClose={() => state.setRecurringOpen(false)}
@@ -369,6 +371,7 @@ export default function CalendarPage() {
           saving={state.quickSaving}
           onClose={() => state.setQuickAdd(false)}
           teachers={state.teachers}
+          programmes={state.programmes}
           copySourceCount={state.copySourceLessons.length}
           copyDateInput={state.copyDateInput}
           onCopyDateInputChange={state.setCopyDateInput}
