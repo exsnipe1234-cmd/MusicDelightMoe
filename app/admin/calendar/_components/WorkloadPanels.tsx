@@ -11,6 +11,7 @@ type Props = {
   teacherWorkload: TeacherWorkload[];
   schoolWorkload: SchoolWorkload[];
   teacherMaxHours: Map<string, number>;
+  rangeWeeks: number;
   cancelledCount: number;
   filter: string;
   onTeacherFilter: (name: string) => void;
@@ -27,6 +28,7 @@ function WorkloadPanels({
   teacherWorkload,
   schoolWorkload,
   teacherMaxHours,
+  rangeWeeks,
   cancelledCount,
   filter,
   onTeacherFilter,
@@ -71,7 +73,8 @@ function WorkloadPanels({
               <span className={styles.empty}>No lessons match the current filters.</span>
             ) : (
               teacherWorkload.map(({ name, count, hours }) => {
-                const maxHours = teacherMaxHours.get(name);
+                const weeklyMax = teacherMaxHours.get(name);
+                const maxHours = weeklyMax ? weeklyMax * rangeWeeks : undefined;
                 const pct = maxHours ? Math.min(100, (hours / maxHours) * 100) : 0;
                 const isOver = maxHours ? hours > maxHours : false;
                 const isWarn = maxHours ? hours >= maxHours * 0.8 && !isOver : false;
@@ -91,7 +94,7 @@ function WorkloadPanels({
                     {maxHours && (
                       <div
                         className={`${styles.workloadBar} ${isOver ? styles.workloadBarOver : isWarn ? styles.workloadBarWarn : ''}`}
-                        title={`${hours.toFixed(1)} / ${maxHours}h target`}
+                        title={`${hours.toFixed(1)} / ${maxHours}h target (${rangeWeeks} week${rangeWeeks === 1 ? '' : 's'})`}
                       >
                         <div style={{ width: `${pct}%` }} />
                       </div>

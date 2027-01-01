@@ -276,6 +276,26 @@ export const parseSelectedRange = (
   return { date, startTime, endTime };
 };
 
+/** Number of distinct Monday–Sunday weeks touched by a [start, end) date range. */
+export const weeksSpanned = (start: string, end: string): number => {
+  const startDate = new Date(`${start}T12:00:00`);
+  const endDate = new Date(`${end}T12:00:00`);
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) return 1;
+
+  const lastDay = new Date(endDate);
+  lastDay.setDate(lastDay.getDate() - 1);
+
+  const mondayOf = (value: Date) => {
+    const day = new Date(value);
+    const offset = (day.getDay() + 6) % 7;
+    day.setDate(day.getDate() - offset);
+    return day;
+  };
+
+  const diffDays = (mondayOf(lastDay).getTime() - mondayOf(startDate).getTime()) / 86400000;
+  return Math.max(1, Math.round(diffDays / 7) + 1);
+};
+
 /** Toggle "select all visible": clears them when every visible row is selected. */
 export const nextSelection = (current: string[], visibleIds: string[]): string[] => {
   if (!visibleIds.length) return current;

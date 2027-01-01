@@ -21,6 +21,7 @@ import {
   resolveLessonTimes,
   parseSelectedRange,
   nextSelection,
+  weeksSpanned,
 } from '../app/admin/calendar/_components/calendarUtils';
 import { teacherInitials } from '../app/admin/calendar/_components/teacherInitials';
 import type { LessonRow } from '../app/providers/AppDataProvider';
@@ -374,6 +375,24 @@ describe('nextSelection', () => {
 
   it('does not duplicate ids', () => {
     expect(nextSelection(['a'], ['a', 'b'])).toEqual(['a', 'b']);
+  });
+});
+
+describe('weeksSpanned', () => {
+  it('counts a single day as one week', () => {
+    expect(weeksSpanned('2026-11-02', '2026-11-03')).toBe(1);
+  });
+
+  it('counts a Monday-to-Sunday range as one week', () => {
+    expect(weeksSpanned('2026-11-02', '2026-11-09')).toBe(1);
+  });
+
+  it('counts a full month grid across its calendar weeks', () => {
+    expect(weeksSpanned('2026-11-01', '2026-12-01')).toBe(6);
+  });
+
+  it('falls back to one week for invalid dates', () => {
+    expect(weeksSpanned('nope', '2026-11-03')).toBe(1);
   });
 });
 

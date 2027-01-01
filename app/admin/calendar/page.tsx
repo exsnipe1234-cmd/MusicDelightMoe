@@ -218,6 +218,7 @@ export default function CalendarPage() {
         teacherWorkload={state.workload}
         schoolWorkload={state.schoolWorkload}
         teacherMaxHours={state.teacherMaxHours}
+        rangeWeeks={state.rangeWeeks}
         cancelledCount={state.cancelledCount}
         filter={state.filter}
         onTeacherFilter={(name) => state.setFilter(name)}

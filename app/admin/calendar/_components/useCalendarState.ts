@@ -26,6 +26,7 @@ import {
   isTime,
   nextSelection,
   resolveLessonTimes,
+  weeksSpanned,
 } from './calendarUtils';
 
 const MAX_UNDO = 20;
@@ -437,6 +438,9 @@ export function useCalendarState() {
         : { start: range.start, end: range.end },
     [range],
   );
+
+  // Teacher caps are weekly, so comparisons must scale to the visible range.
+  const rangeWeeks = useMemo(() => weeksSpanned(range.start, range.end), [range.start, range.end]);
 
   const exportLessons = useMemo(
     () =>
@@ -1320,6 +1324,7 @@ export function useCalendarState() {
     dayLessons,
     exportRange,
     exportLessons,
+    rangeWeeks,
 
     // Setters
     setFilter,
