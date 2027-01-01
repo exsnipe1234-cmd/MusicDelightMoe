@@ -781,15 +781,21 @@
 }
 
 .dayTimelineTitle {
+  overflow: hidden;
   font-size: 13px;
   font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dayTimelineLesson small {
   display: flex;
   align-items: center;
   gap: 4px;
+  overflow: hidden;
   color: var(--cal-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dayTimelineMap {

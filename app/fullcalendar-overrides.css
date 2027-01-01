@@ -124,25 +124,29 @@
 }
 
 .fc .eventCard.compact {
-  grid-template-columns: 38px minmax(0, 1fr) !important;
-  align-items: start !important;
+  grid-template-columns: 34px minmax(0, 1fr) !important;
+  align-items: center !important;
   line-height: 1.25 !important;
+  padding: 1px 4px !important;
+  overflow: hidden !important;
 }
 
 .fc .eventCard.compact strong {
-  white-space: normal !important;
-  overflow: visible !important;
-  text-overflow: clip !important;
-  overflow-wrap: anywhere;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  overflow-wrap: normal;
 }
 
 .fc .eventCard.compact small {
   display: block !important;
   grid-column: 2;
   max-width: none !important;
-  white-space: normal !important;
-  overflow: visible !important;
-  text-overflow: clip !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  font-size: 9px !important;
+  line-height: 1.25 !important;
 }
 
 /* ── Dark theme FullCalendar defaults ── */
