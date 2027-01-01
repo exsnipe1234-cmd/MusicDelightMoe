@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import LessonEditorDrawer from '../app/admin/calendar/_components/LessonEditorDrawer';
 import type { Draft } from '../app/admin/calendar/_components/calendarUtils';
+import type { AvailabilityRow, LessonRow } from '../app/providers/AppDataProvider';
 
 const teachers = [
   { name: 'Ashley', color: '#d6b94c' },
@@ -10,7 +11,33 @@ const teachers = [
 ];
 
 const emptyLessons: never[] = [];
+const emptyAvailability: never[] = [];
 const emptyHistory = new Map<string, { className: string; startTime: string; endTime: string }>();
+
+const lessonFixture = (overrides: Partial<LessonRow> = {}): LessonRow => ({
+  id: 'other-lesson',
+  lesson_date: '2026-01-15',
+  school: 'Tampines Primary School',
+  class_name: '4IN',
+  start_time: '09:30:00',
+  end_time: '10:30:00',
+  teacher_name: 'Ashley',
+  unavailable: false,
+  cancelled: false,
+  ...overrides,
+});
+
+const leaveFixture: AvailabilityRow = {
+  id: 'leave-1',
+  teacher_name: 'Ashley',
+  availability_type: 'leave',
+  weekday: null,
+  start_time: null,
+  end_time: null,
+  start_date: '2026-01-14',
+  end_date: '2026-01-16',
+  reason: 'Medical appointment',
+};
 
 const newDraft: Draft = {
   date: '2026-01-15',
@@ -37,6 +64,7 @@ const editDraft: Draft = {
 
 const defaultProps = {
   lessons: emptyLessons,
+  availability: emptyAvailability,
   schoolHistory: emptyHistory,
   onDraftChange: vi.fn(),
   teachers,
@@ -85,6 +113,30 @@ describe('LessonEditorDrawer', () => {
     const backdrop = screen.getByRole('dialog').parentElement!;
     await userEvent.click(backdrop);
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('warns when the selected teacher is double-booked', () => {
+    render(
+      <LessonEditorDrawer
+        {...defaultProps}
+        lessons={[lessonFixture()]}
+        availability={emptyAvailability}
+        draft={editDraft}
+      />,
+    );
+    expect(screen.getByText(/already has 1 overlapping lesson/i)).toBeInTheDocument();
+  });
+
+  it('warns when the selected teacher is on leave', () => {
+    render(
+      <LessonEditorDrawer
+        {...defaultProps}
+        lessons={emptyLessons}
+        availability={[leaveFixture]}
+        draft={editDraft}
+      />,
+    );
+    expect(screen.getByText(/Ashley is on leave: Medical appointment/i)).toBeInTheDocument();
   });
 
   it('renders teacher options in select', () => {

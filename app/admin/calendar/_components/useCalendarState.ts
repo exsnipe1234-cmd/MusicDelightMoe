@@ -56,8 +56,14 @@ export function useCalendarState() {
   const requestId = useRef(0);
   const calendarRef = useRef<FullCalendar | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const { teachers, ensureReferences, getLessons, upsertCachedLesson, removeCachedLesson } =
-    useAppData();
+  const {
+    teachers,
+    availability,
+    ensureReferences,
+    getLessons,
+    upsertCachedLesson,
+    removeCachedLesson,
+  } = useAppData();
 
   // ── State ──
   const [lessons, setLessons] = useState<LessonRow[]>([]);
@@ -1274,6 +1280,7 @@ export function useCalendarState() {
 
     // State
     teachers,
+    availability,
     lessons,
     loading,
     message,

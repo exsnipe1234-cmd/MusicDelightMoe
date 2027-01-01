@@ -2,7 +2,11 @@
 
 import { memo, useId, useMemo } from 'react';
 import { AlertTriangle, Copy, Save, X } from 'lucide-react';
-import type { TeacherRow, LessonRow } from '../../../providers/AppDataProvider';
+import type {
+  AvailabilityRow,
+  TeacherRow,
+  LessonRow,
+} from '../../../providers/AppDataProvider';
 import type { Draft } from './calendarUtils';
 import { normalizeSchool } from './calendarUtils';
 import { useFocusTrap } from './useFocusTrap';
@@ -12,6 +16,7 @@ type Props = {
   draft: Draft;
   onDraftChange: (updater: (current: Draft) => Draft) => void;
   teachers: TeacherRow[];
+  availability: AvailabilityRow[];
   lessons: LessonRow[];
   schoolHistory: Map<string, { className: string; startTime: string; endTime: string }>;
   onSave: () => void;
@@ -26,6 +31,7 @@ function LessonEditorDrawer({
   draft,
   onDraftChange,
   teachers,
+  availability,
   lessons,
   schoolHistory,
   onSave,
@@ -61,6 +67,34 @@ function LessonEditorDrawer({
 
   const conflictBadge =
     conflictCount === 0 ? null : conflictCount <= 2 ? styles.conflictAmber : styles.conflictRed;
+
+  const teacherConflictCount = useMemo(() => {
+    if (!draft.teacher || !draft.date || !draft.startTime || !draft.endTime) return 0;
+    return lessons.filter(
+      (lesson) =>
+        lesson.id !== draft.id &&
+        !lesson.cancelled &&
+        lesson.teacher_name === draft.teacher &&
+        lesson.lesson_date === draft.date &&
+        lesson.start_time < draft.endTime &&
+        lesson.end_time > draft.startTime,
+    ).length;
+  }, [lessons, draft.id, draft.teacher, draft.date, draft.startTime, draft.endTime]);
+
+  const leaveConflict = useMemo(() => {
+    if (!draft.teacher || !draft.date) return null;
+    return (
+      availability.find(
+        (row) =>
+          row.teacher_name === draft.teacher &&
+          row.availability_type === 'leave' &&
+          row.start_date &&
+          row.end_date &&
+          draft.date >= row.start_date &&
+          draft.date <= row.end_date,
+      ) ?? null
+    );
+  }, [availability, draft.teacher, draft.date]);
 
   return (
     <div className={styles.drawerBackdrop} onMouseDown={onClose}>
@@ -178,6 +212,24 @@ function LessonEditorDrawer({
               <span>
                 {conflictCount} other lesson{conflictCount !== 1 ? 's' : ''} at this school at this
                 time
+              </span>
+            </div>
+          )}
+          {teacherConflictCount > 0 && (
+            <div className={`${styles.conflictBadge} ${styles.conflictRed}`}>
+              <AlertTriangle size={14} />
+              <span>
+                {draft.teacher} already has {teacherConflictCount} overlapping lesson
+                {teacherConflictCount !== 1 ? 's' : ''} at this time
+              </span>
+            </div>
+          )}
+          {leaveConflict && (
+            <div className={`${styles.conflictBadge} ${styles.conflictAmber}`}>
+              <AlertTriangle size={14} />
+              <span>
+                {draft.teacher} is on leave
+                {leaveConflict.reason ? `: ${leaveConflict.reason}` : ''}
               </span>
             </div>
           )}

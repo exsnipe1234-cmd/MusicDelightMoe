@@ -265,6 +265,7 @@ export default function CalendarPage() {
           draft={state.draft}
           onDraftChange={state.setDraft}
           teachers={state.teachers}
+          availability={state.availability}
           lessons={state.lessons}
           schoolHistory={state.schoolHistory}
           onSave={() => void state.save()}
