@@ -54,6 +54,19 @@ type Summary = {
   };
 };
 
+type ReplacementAlert = Summary['alerts']['replacements'][number];
+
+/** The API can return multiple tasks for the same uncovered lesson. */
+function uniqueReplacements(items: ReplacementAlert[]): ReplacementAlert[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const key = [item.lesson_date, item.original_teacher, item.school, item.class_name].join('|');
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export default memo(SmartDashboard);
 
 function SmartDashboard() {
@@ -92,6 +105,22 @@ function SmartDashboard() {
   useEffect(() => {
     void load();
     return () => abortRef.current?.abort();
+  }, [load]);
+
+  // Keep the overview fresh when the admin returns to the tab and at a slow
+  // interval, instead of requiring a manual Refresh.
+  useEffect(() => {
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') void load();
+    };
+    window.addEventListener('focus', refreshWhenVisible);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    const timer = window.setInterval(refreshWhenVisible, 60_000);
+    return () => {
+      window.removeEventListener('focus', refreshWhenVisible);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+      window.clearInterval(timer);
+    };
   }, [load]);
 
   return (
@@ -227,12 +256,17 @@ function SmartDashboard() {
               <b>
                 Uncovered replacements <i>{data?.alertCounts.replacements ?? 0}</i>
               </b>
-              {data?.alerts.replacements.length ? (
-                data.alerts.replacements.slice(0, 3).map((item) => (
-                  <span key={item.id}>
-                    {item.lesson_date} · {item.original_teacher} · {item.school}
-                  </span>
-                ))
+              {data && data.alerts.replacements.length ? (
+                <>
+                  {uniqueReplacements(data.alerts.replacements)
+                    .slice(0, 3)
+                    .map((item) => (
+                      <span key={item.id}>
+                        {item.lesson_date} · {item.original_teacher} · {item.school}
+                      </span>
+                    ))}
+                  <span style={{ color: '#8b7cff', fontWeight: 700 }}>View all →</span>
+                </>
               ) : (
                 <span>All replacement tasks are covered.</span>
               )}
