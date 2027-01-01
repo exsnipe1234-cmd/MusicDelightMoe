@@ -122,11 +122,14 @@ export default function ReplacementQueuePage() {
     } else {
       const loaded = dedupeOpenTasks((taskRows ?? []) as Task[]);
       setTasks(loaded);
-      setSelected((current) =>
-        current
-          ? (loaded.find((task) => task.id === current.id) ?? null)
-          : (loaded.find((task) => task.status === 'needs_replacement') ?? loaded[0] ?? null),
-      );
+      setSelected((current) => {
+        if (current) {
+          const refreshed = loaded.find((task) => task.id === current.id);
+          // Do not keep a closed/assigned task selected in the needs-replacement view.
+          if (refreshed && refreshed.status === taskFilter) return refreshed;
+        }
+        return loaded.find((task) => task.status === taskFilter) ?? null;
+      });
       setMessage(
         `${loaded.filter((task) => task.status === 'needs_replacement').length} lesson${loaded.filter((task) => task.status === 'needs_replacement').length === 1 ? '' : 's'} need replacement.`,
       );
