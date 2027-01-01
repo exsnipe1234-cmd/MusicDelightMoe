@@ -68,6 +68,14 @@ function ContextMenu({
     };
   }, [state, onClose]);
 
+  useEffect(() => {
+    if (!state) return;
+    const timer = window.setTimeout(() => {
+      menuRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [state]);
+
   if (!state) return null;
 
   const menu = (
@@ -77,6 +85,15 @@ function ContextMenu({
       style={{ left: pos.x, top: pos.y }}
       role="menu"
     >
+      <div className={styles.contextMenuHeader}>
+        <strong>{state.lesson.school}</strong>
+        <span>
+          {state.lesson.class_name} · {state.lesson.start_time.slice(0, 5)}–
+          {state.lesson.end_time.slice(0, 5)}
+        </span>
+        <small>{state.lesson.teacher_name ?? 'Unassigned'}</small>
+      </div>
+      <div className={styles.contextMenuDivider} />
       <button
         onClick={() => {
           onEdit(state.lesson);
