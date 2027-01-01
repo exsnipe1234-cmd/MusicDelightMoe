@@ -110,6 +110,7 @@ export function useCalendarState() {
   // read the latest stack instead of a stale render closure.
   const undoStackRef = useRef<UndoAction[]>([]);
   const undoingRef = useRef(false);
+  const filtersInitialized = useRef(false);
 
   // ── Helpers ──
   const pushUndo = useCallback((action: UndoAction) => {
@@ -214,44 +215,80 @@ export function useCalendarState() {
   }, [loadRange, supabase, showError]);
 
   // ── Side effects ──
-  useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get('filter');
-    if (
-      requested &&
-      (requested === 'unassigned' ||
-        requested === 'cancelled' ||
-        teachers.some((teacher: { name: string }) => teacher.name === requested))
-    )
-      setFilter(requested);
-  }, [teachers]);
 
-  // 3a: Persist filters to sessionStorage so they survive navigation
+  // 3a: Persist filters to sessionStorage so they survive navigation.
+  // Skip the first pass so restoration can read the previous values first.
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !filtersInitialized.current) return;
     sessionStorage.setItem('calendar-filter', filter);
   }, [filter]);
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !filtersInitialized.current) return;
     sessionStorage.setItem('calendar-school-filter', schoolFilter);
   }, [schoolFilter]);
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !filtersInitialized.current) return;
     sessionStorage.setItem('calendar-search', search);
   }, [search]);
 
-  // Restore filters from sessionStorage on mount (URL param takes priority)
+  // Restore filters from the URL first, then sessionStorage. A teacher filter
+  // waits for the teacher list so it can be validated.
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const urlFilter = new URLSearchParams(window.location.search).get('filter');
-    if (!urlFilter) {
+    if (typeof window === 'undefined' || filtersInitialized.current) return;
+    const params = new URLSearchParams(window.location.search);
+    const urlFilter = params.get('filter');
+    const urlSchool = params.get('school');
+    const urlSearch = params.get('search');
+    const needsTeacherList = Boolean(
+      urlFilter && urlFilter !== 'unassigned' && urlFilter !== 'cancelled',
+    );
+    if (needsTeacherList && !teachers.length) return;
+
+    if (
+      urlFilter &&
+      (urlFilter === 'unassigned' ||
+        urlFilter === 'cancelled' ||
+        teachers.some((teacher) => teacher.name === urlFilter))
+    ) {
+      setFilter(urlFilter);
+    } else if (!urlFilter) {
       const stored = sessionStorage.getItem('calendar-filter');
       if (stored) setFilter(stored);
     }
-    const storedSchool = sessionStorage.getItem('calendar-school-filter');
-    if (storedSchool) setSchoolFilter(storedSchool);
-    const storedSearch = sessionStorage.getItem('calendar-search');
-    if (storedSearch) setSearch(storedSearch);
-  }, []);
+
+    if (urlSchool) {
+      setSchoolFilter(urlSchool);
+    } else {
+      const storedSchool = sessionStorage.getItem('calendar-school-filter');
+      if (storedSchool) setSchoolFilter(storedSchool);
+    }
+
+    if (urlSearch) {
+      setSearch(urlSearch);
+    } else {
+      const storedSearch = sessionStorage.getItem('calendar-search');
+      if (storedSearch) setSearch(storedSearch);
+    }
+
+    filtersInitialized.current = true;
+  }, [teachers]);
+
+  // Keep the URL shareable and back-button friendly.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !filtersInitialized.current) return;
+    const params = new URLSearchParams(window.location.search);
+    if (filter === 'all') params.delete('filter');
+    else params.set('filter', filter);
+    if (schoolFilter === 'all') params.delete('school');
+    else params.set('school', schoolFilter);
+    if (search.trim()) params.set('search', search);
+    else params.delete('search');
+
+    const query = params.toString();
+    const next = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (next !== current) window.history.replaceState(null, '', next);
+  }, [filter, schoolFilter, search]);
 
   // A filter restored from a previous session may point at a deleted teacher.
   useEffect(() => {
