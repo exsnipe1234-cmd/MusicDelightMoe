@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useEffect, useRef } from 'react';
 import FullCalendar from '@fullcalendar/react';
 import type { DatesSetArg, EventChangeArg, EventInput } from '@fullcalendar/core';
 import dayGridPlugin from '@fullcalendar/daygrid';
@@ -46,6 +46,13 @@ function CalendarView({
   onMove,
   onSelectRange,
 }: Props) {
+  // Never swap FullCalendar out for the skeleton after the first load: doing so
+  // remounts it at "today" and loses the month the user navigated to.
+  const hasMounted = useRef(false);
+  useEffect(() => {
+    if (!loading) hasMounted.current = true;
+  }, [loading]);
+
   const eventContent = useCallback(
     (arg: { event: { extendedProps: LessonRow }; view: { type: string } }) => {
       const lesson = arg.event.extendedProps;
@@ -173,7 +180,7 @@ function CalendarView({
 
   return (
     <section className={styles.calendarCard} aria-label="Lesson calendar">
-      {loading && events.length === 0 ? (
+      {loading && events.length === 0 && !hasMounted.current ? (
         <div className={styles.skeletonGrid} role="status" aria-label="Loading calendar">
           {WEEKDAYS.map((day) => (
             <div key={day} className={styles.skeletonHeader}>
