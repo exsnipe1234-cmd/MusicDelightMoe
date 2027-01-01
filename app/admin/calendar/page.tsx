@@ -11,6 +11,7 @@ import {
   Maximize2,
   Minimize2,
   Plus,
+  SlidersHorizontal,
   WifiOff,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -42,6 +43,12 @@ export default function CalendarPage() {
     lesson: LessonRow;
   } | null>(null);
   const [focusMode, setFocusMode] = useState(false);
+  const [monthStyle, setMonthStyle] = useState<'compact' | 'detailed'>(() => {
+    if (typeof window === 'undefined') return 'compact';
+    return window.localStorage.getItem('music-delight-month-style') === 'detailed'
+      ? 'detailed'
+      : 'compact';
+  });
 
   useEffect(() => {
     document.body.classList.toggle('calendar-focus', focusMode);
@@ -59,6 +66,16 @@ export default function CalendarPage() {
   const closeExportMenu = (event: React.MouseEvent<HTMLElement>) => {
     const details = event.currentTarget.closest('details');
     if (details) details.open = false;
+  };
+
+  const changeMonthStyle = (style: 'compact' | 'detailed') => {
+    setMonthStyle(style);
+    window.localStorage.setItem('music-delight-month-style', style);
+  };
+
+  const changeDayMaxEvents = (value: number) => {
+    state.setDayMaxEvents(value);
+    window.localStorage.setItem('music-delight-day-max-events', String(value));
   };
 
   const toggleFocus = useCallback(async () => {
@@ -195,6 +212,49 @@ export default function CalendarPage() {
           </button>
           <details className={styles.exportMenu}>
             <summary className={styles.exportButton}>
+              <SlidersHorizontal size={17} /> View
+            </summary>
+            <div className={styles.exportMenuList}>
+              <span className={styles.viewLabel}>Month cards</span>
+              <div className={styles.viewOptionsRow}>
+                <button
+                  className={monthStyle === 'compact' ? styles.viewOptionActive : undefined}
+                  onClick={(event) => {
+                    closeExportMenu(event);
+                    changeMonthStyle('compact');
+                  }}
+                >
+                  Compact
+                </button>
+                <button
+                  className={monthStyle === 'detailed' ? styles.viewOptionActive : undefined}
+                  onClick={(event) => {
+                    closeExportMenu(event);
+                    changeMonthStyle('detailed');
+                  }}
+                >
+                  Detailed
+                </button>
+              </div>
+              <span className={styles.viewLabel}>Max events per day</span>
+              <div className={styles.viewOptionsRow}>
+                {[2, 3, 4].map((value) => (
+                  <button
+                    key={value}
+                    className={state.dayMaxEvents === value ? styles.viewOptionActive : undefined}
+                    onClick={(event) => {
+                      closeExportMenu(event);
+                      changeDayMaxEvents(value);
+                    }}
+                  >
+                    {value}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </details>
+          <details className={styles.exportMenu}>
+            <summary className={styles.exportButton}>
               <Download size={17} /> Export <ChevronDown size={14} />
             </summary>
             <div className={styles.exportMenuList}>
@@ -260,11 +320,15 @@ export default function CalendarPage() {
         onSchoolFilterChange={state.setSchoolFilter}
         teachers={state.teachers}
         schools={state.schools}
+        programmes={state.programmes}
+        programmeFilter={state.programmeFilter}
+        onProgrammeFilterChange={state.setProgrammeFilter}
         visibleCount={state.visible.length}
         onClear={() => {
           state.setSearch('');
           state.setFilter('all');
           state.setSchoolFilter('all');
+          state.setProgrammeFilter('all');
         }}
         searchInputRef={state.searchInputRef}
       />
@@ -329,6 +393,7 @@ export default function CalendarPage() {
         mobileCalendar={state.mobileCalendar}
         nativeCalendar={state.nativeCalendar}
         dayMaxEvents={state.dayMaxEvents}
+        monthStyle={monthStyle}
         onDatesSet={state.onDatesSet}
         onDateClick={state.setDay}
         onEventClick={state.openLesson}

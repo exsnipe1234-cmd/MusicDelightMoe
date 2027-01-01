@@ -24,6 +24,7 @@ import {
   normalizeSchool,
   displaySchoolName,
   defaultTeacherColours,
+  DEFAULT_PROGRAMMES,
   colourFromName,
   isTime,
   nextSelection,
@@ -79,6 +80,7 @@ export function useCalendarState() {
   const rangeRef = useRef(range);
   const [filter, setFilter] = useState('all');
   const [schoolFilter, setSchoolFilter] = useState('all');
+  const [programmeFilter, setProgrammeFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [day, setDay] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
@@ -237,6 +239,10 @@ export function useCalendarState() {
     if (typeof window === 'undefined' || !filtersInitialized.current) return;
     sessionStorage.setItem('calendar-search', search);
   }, [search]);
+  useEffect(() => {
+    if (typeof window === 'undefined' || !filtersInitialized.current) return;
+    sessionStorage.setItem('calendar-programme-filter', programmeFilter);
+  }, [programmeFilter]);
 
   // Restore filters from the URL first, then sessionStorage. A teacher filter
   // waits for the teacher list so it can be validated.
@@ -245,6 +251,7 @@ export function useCalendarState() {
     const params = new URLSearchParams(window.location.search);
     const urlFilter = params.get('filter');
     const urlSchool = params.get('school');
+    const urlProgramme = params.get('programme');
     const urlSearch = params.get('search');
     const needsTeacherList = Boolean(
       urlFilter && urlFilter !== 'unassigned' && urlFilter !== 'cancelled',
@@ -270,6 +277,13 @@ export function useCalendarState() {
       if (storedSchool) setSchoolFilter(storedSchool);
     }
 
+    if (urlProgramme) {
+      setProgrammeFilter(urlProgramme);
+    } else {
+      const storedProgramme = sessionStorage.getItem('calendar-programme-filter');
+      if (storedProgramme) setProgrammeFilter(storedProgramme);
+    }
+
     if (urlSearch) {
       setSearch(urlSearch);
     } else {
@@ -288,6 +302,8 @@ export function useCalendarState() {
     else params.set('filter', filter);
     if (schoolFilter === 'all') params.delete('school');
     else params.set('school', schoolFilter);
+    if (programmeFilter === 'all') params.delete('programme');
+    else params.set('programme', programmeFilter);
     if (search.trim()) params.set('search', search);
     else params.delete('search');
 
@@ -295,7 +311,7 @@ export function useCalendarState() {
     const next = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     if (next !== current) window.history.replaceState(null, '', next);
-  }, [filter, schoolFilter, search]);
+  }, [filter, schoolFilter, programmeFilter, search]);
 
   // A filter restored from a previous session may point at a deleted teacher.
   useEffect(() => {
@@ -349,11 +365,12 @@ export function useCalendarState() {
   const programmes = useMemo(
     () =>
       Array.from(
-        new Set(
-          lessons
+        new Set([
+          ...DEFAULT_PROGRAMMES,
+          ...lessons
             .map((lesson) => lesson.programme?.trim())
             .filter((programme): programme is string => Boolean(programme)),
-        ),
+        ]),
       ).sort((a, b) => a.localeCompare(b)),
     [lessons],
   );
@@ -406,12 +423,14 @@ export function useCalendarState() {
               (filter === 'unassigned' ? !lesson.teacher_name : lesson.teacher_name === filter))) &&
         (schoolFilter === 'all' ||
           normalizeSchool(lesson.school) === normalizeSchool(schoolFilter)) &&
+        (programmeFilter === 'all' ||
+          (lesson.programme ?? '').toLowerCase() === programmeFilter.toLowerCase()) &&
         (!query ||
           `${lesson.school} ${lesson.class_name} ${lesson.programme ?? ''} ${lesson.teacher_name ?? 'unassigned'}`
             .toLowerCase()
             .includes(query)),
     );
-  }, [lessons, filter, schoolFilter, search]);
+  }, [lessons, filter, schoolFilter, programmeFilter, search]);
 
   const selectedLessons = useMemo(
     () => lessons.filter((lesson) => selectedIds.includes(lesson.id)),
@@ -1500,6 +1519,7 @@ export function useCalendarState() {
     range,
     filter,
     schoolFilter,
+    programmeFilter,
     search,
     day,
     drawer,
@@ -1551,6 +1571,7 @@ export function useCalendarState() {
     // Setters
     setFilter,
     setSchoolFilter,
+    setProgrammeFilter,
     setSearch,
     setDay,
     setDrawer,
