@@ -196,6 +196,11 @@ export default function CalendarPage() {
         onSelectVisible={state.selectVisible}
         bulkDate={state.bulkDate}
         onBulkDateChange={state.setBulkDate}
+        bulkStartTime={state.bulkStartTime}
+        bulkEndTime={state.bulkEndTime}
+        onBulkStartTimeChange={state.setBulkStartTime}
+        onBulkEndTimeChange={state.setBulkEndTime}
+        onSetTimes={() => void state.bulkSetTimes()}
         bulkTeacher={state.bulkTeacher}
         onBulkTeacherChange={state.setBulkTeacher}
         teachers={state.teachers}

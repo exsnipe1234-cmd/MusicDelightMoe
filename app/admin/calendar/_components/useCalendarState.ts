@@ -88,6 +88,8 @@ export function useCalendarState() {
   const [recurringDraft, setRecurringDraft] = useState<RecurringDraft>(blankRecurring);
   const [recurringSaving, setRecurringSaving] = useState(false);
   const [bulkDate, setBulkDate] = useState(key(new Date()));
+  const [bulkStartTime, setBulkStartTime] = useState('08:00');
+  const [bulkEndTime, setBulkEndTime] = useState('09:00');
   const [copySourceLessons, setCopySourceLessons] = useState<LessonRow[]>([]);
   const [copyDateInput, setCopyDateInput] = useState(key(new Date()));
   const [copyDates, setCopyDates] = useState<string[]>([]);
@@ -794,6 +796,15 @@ export function useCalendarState() {
     await bulkUpdate({ lesson_date: bulkDate }, 'moved');
   };
 
+  const bulkSetTimes = async () => {
+    if (!selectedLessons.length) return;
+    if (!isTime(bulkStartTime) || !isTime(bulkEndTime) || bulkEndTime <= bulkStartTime) {
+      showError('Choose a valid bulk time range — the end must be after the start.');
+      return;
+    }
+    await bulkUpdate({ start_time: bulkStartTime, end_time: bulkEndTime }, 'retimed');
+  };
+
   const bulkDelete = async () => {
     if (
       !selectedLessons.length ||
@@ -1303,6 +1314,8 @@ export function useCalendarState() {
     recurringDraft,
     recurringSaving,
     bulkDate,
+    bulkStartTime,
+    bulkEndTime,
     copySourceLessons,
     copyDateInput,
     copyDates,
@@ -1344,6 +1357,8 @@ export function useCalendarState() {
     setQuickRows,
     setBulkTeacher,
     setBulkDate,
+    setBulkStartTime,
+    setBulkEndTime,
     setCopyDateInput,
     setRecurringOpen,
     setRecurringDraft,
@@ -1365,6 +1380,7 @@ export function useCalendarState() {
     deleteLesson,
     bulkUpdate,
     bulkMove,
+    bulkSetTimes,
     bulkDelete,
     undoLast,
     undoUpTo,

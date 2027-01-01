@@ -11,6 +11,11 @@ type Props = {
   onSelectVisible: () => void;
   bulkDate: string;
   onBulkDateChange: (value: string) => void;
+  bulkStartTime?: string;
+  bulkEndTime?: string;
+  onBulkStartTimeChange?: (value: string) => void;
+  onBulkEndTimeChange?: (value: string) => void;
+  onSetTimes?: () => void;
   bulkTeacher: string;
   onBulkTeacherChange: (value: string) => void;
   teachers: TeacherRow[];
@@ -27,6 +32,11 @@ function BulkToolbar({
   onSelectVisible,
   bulkDate,
   onBulkDateChange,
+  bulkStartTime,
+  bulkEndTime,
+  onBulkStartTimeChange,
+  onBulkEndTimeChange,
+  onSetTimes,
   bulkTeacher,
   onBulkTeacherChange,
   teachers,
@@ -67,6 +77,27 @@ function BulkToolbar({
         aria-label="Move selected lessons to date"
       />
       <button onClick={onMove}>Move</button>
+      {bulkStartTime !== undefined &&
+        bulkEndTime !== undefined &&
+        onBulkStartTimeChange &&
+        onBulkEndTimeChange &&
+        onSetTimes && (
+          <>
+            <input
+              type="time"
+              value={bulkStartTime}
+              onChange={(event) => onBulkStartTimeChange(event.target.value)}
+              aria-label="Set selected lessons start time"
+            />
+            <input
+              type="time"
+              value={bulkEndTime}
+              onChange={(event) => onBulkEndTimeChange(event.target.value)}
+              aria-label="Set selected lessons end time"
+            />
+            <button onClick={onSetTimes}>Set times</button>
+          </>
+        )}
       <select
         value={bulkTeacher}
         onChange={(event) => onBulkTeacherChange(event.target.value)}
