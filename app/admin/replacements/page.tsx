@@ -22,6 +22,7 @@ type Task = {
   lesson_date: string;
   school: string;
   class_name: string;
+  programme?: string | null;
   start_time: string;
   end_time: string;
   replacement_teacher: string | null;
@@ -63,6 +64,7 @@ function dedupeOpenTasks(tasks: Task[]): Task[] {
         task.end_time,
         task.school,
         task.class_name,
+        task.programme ?? '',
       ].join('|');
     if (seen.has(key)) return false;
     seen.add(key);
@@ -72,6 +74,9 @@ function dedupeOpenTasks(tasks: Task[]): Task[] {
 
 const isTaskPast = (task: Task) =>
   new Date(`${task.lesson_date}T${task.end_time}`).getTime() < Date.now();
+
+const taskClass = (task: Task) =>
+  [task.class_name, task.programme].filter(Boolean).join(' · ') || 'Lesson';
 
 export default function ReplacementQueuePage() {
   const supabase = useMemo(() => createClient(), []);
@@ -303,7 +308,7 @@ export default function ReplacementQueuePage() {
             >
               <div>
                 <strong>{task.school}</strong>
-                <span>{task.class_name}</span>
+                <span>{taskClass(task)}</span>
               </div>
               <small>{prettyDate(task.lesson_date)}</small>
               <em>
@@ -336,7 +341,7 @@ export default function ReplacementQueuePage() {
                 <div>
                   <p>AFFECTED LESSON</p>
                   <h2>{selected.school}</h2>
-                  <span>{selected.class_name}</span>
+                  <span>{taskClass(selected)}</span>
                 </div>
                 <div>
                   <strong>{shortTime(selected.start_time)}</strong>
@@ -428,7 +433,7 @@ export default function ReplacementQueuePage() {
               <div>
                 <strong>{task.school}</strong>
                 <span>
-                  {task.class_name} · {prettyDate(task.lesson_date)}
+                  {taskClass(task)} · {prettyDate(task.lesson_date)}
                 </span>
               </div>
               <div>
